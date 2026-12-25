@@ -35,3 +35,6 @@ frontend/.open-next/
 frontend/.wrangler/
 frontend/.dev.vars
 frontend/cloudflare-env.d.ts
+
+# ...but not the app's bundled data files (the temporary-email blocklist)
+!backend/app/data/
