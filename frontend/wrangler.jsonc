@@ -11,7 +11,7 @@
   "observability": { "enabled": true },
   "vars": {
     // Your Render backend URL, without a trailing slash.
-    "BACKEND_URL": "https://nexusai-backend.onrender.com"
+    "BACKEND_URL": "https://nexusai-backend-f3qp.onrender.com"
   },
   // PROXY_SHARED_SECRET is a secret, not a var: npx wrangler secret put PROXY_SHARED_SECRET
   "triggers": {
