@@ -1,0 +1,41 @@
+# Render Blueprint for the backend (and optionally the MCP server).
+# Render > New > Blueprint > select this repository and this file path. Secrets marked sync: false are
+# entered in the Render dashboard, never committed. PostgreSQL is Neon and vectors are Qdrant Cloud, because
+# free Render PostgreSQL databases expire after 30 days.
+services:
+  - type: web
+    name: nexusai-backend
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    plan: starter            # free works for demos but sleeps after 15 min idle and has 512 MB RAM
+    healthCheckPath: /health
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: CORS_ORIGINS
+        value: https://your-frontend.vercel.app
+      - key: DATABASE_URL       # Neon: postgresql+psycopg://user:pass@host/db?sslmode=require
+        sync: false
+      - key: QDRANT_URL         # Qdrant Cloud cluster URL
+        sync: false
+      - key: QDRANT_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ENCRYPTION_KEY     # Fernet key; generate locally, keep a copy, never rotate without re-connecting GitHub
+        sync: false
+      - key: STORAGE_BACKEND
+        value: s3
+      - key: S3_ENDPOINT_URL    # https://<account-id>.r2.cloudflarestorage.com
+        sync: false
+      - key: S3_BUCKET
+        sync: false
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false

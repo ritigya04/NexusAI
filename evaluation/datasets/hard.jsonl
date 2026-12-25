@@ -1,0 +1,10 @@
+{"question": "Our app keeps saying it can't get a free database connection. What's the fix?", "expected_documents": ["database-runbook.md"], "expected_phrases": ["DB_POOL_SIZE"]}
+{"question": "Reads are returning stale data because the replica is behind. What do we do?", "expected_documents": ["database-runbook.md"], "expected_phrases": ["READ_FROM_PRIMARY"]}
+{"question": "Can I ship to production on a Saturday?", "expected_documents": ["deployment-guide.md"], "expected_phrases": ["18:00 Friday"]}
+{"question": "When are we obliged to undo a release?", "expected_documents": ["deployment-guide.md"], "expected_phrases": ["2%"]}
+{"question": "What does PAY_RATE_LIMITED_429 mean and can it be retried?", "expected_documents": ["payments-api.md"], "expected_phrases": ["PAY_RATE_LIMITED_429"]}
+{"question": "What went wrong with payments-service v2.14?", "expected_documents": ["postmortem-checkout-latency.md"], "expected_phrases": ["v2.14"]}
+{"question": "At what rate of evicted keys does the alert fire?", "expected_documents": ["on-call-and-cache-runbook.md"], "expected_phrases": ["1,000 per minute"]}
+{"question": "Payments are failing with PAY_TIMEOUT_504. What happened last time, and what does the error mean?", "expected_documents": ["payments-api.md", "postmortem-checkout-latency.md"], "expected_phrases": ["PAY_TIMEOUT_504"]}
+{"question": "Database CPU is high and the cache hit ratio dropped. What should I check?", "expected_documents": ["on-call-and-cache-runbook.md", "database-runbook.md"]}
+{"question": "Who should I contact about the database, and what do on-call engineers get paid?", "expected_documents": ["on-call-and-cache-runbook.md"]}

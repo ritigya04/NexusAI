@@ -1,0 +1,55 @@
+[project]
+name = "nexusai-backend"
+version = "0.1.0"
+description = "NexusAI backend: knowledge, RAG, incident intelligence and agent API"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "fastapi>=0.168,<0.169",
+    "uvicorn[standard]>=0.34",
+    "pydantic>=2.14,<3",
+    "pydantic-settings>=2.16,<3",
+    "email-validator>=2.2",
+    "sqlalchemy>=2.1,<2.2",
+    "alembic>=1.20,<2",
+    "psycopg[binary]>=3.3,<4",
+    "qdrant-client>=1.21,<1.22",
+    "fastembed>=0.10,<0.11",
+    "google-genai>=3.12,<4",
+    "langgraph>=1.3,<2",
+    "pyjwt>=2.15,<3",
+    "argon2-cffi>=25.1",
+    "cryptography>=51",
+    "pypdf>=7.4,<8",
+    "python-docx>=1.2,<2",
+    "python-multipart>=0.0.37",
+    "httpx>=0.29,<0.30",
+    "boto3>=1.45,<2",
+    "langgraph-checkpoint-postgres>=3,<4",
+    "psycopg-pool>=3.2",
+]
+
+[project.optional-dependencies]
+sentence-transformers = ["sentence-transformers>=6.3,<7"]
+observability = ["langfuse>=5.3,<6"]
+
+[dependency-groups]
+dev = ["pytest>=9.2", "ruff>=0.12"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = ["ignore:Payload indexes have no effect:UserWarning"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+ignore = ["S101", "B008", "S311", "UP046"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S105", "S106", "E501"]

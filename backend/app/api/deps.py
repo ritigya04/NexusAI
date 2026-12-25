@@ -1,0 +1,131 @@
+"""Request dependencies: database session, authenticated context, role checks.
+
+Tenant isolation starts here. The organization a request acts on is derived only from the
+server-side session (JWT cookie) or API token, never from request bodies, query strings or LLM output.
+"""
+
+import uuid
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from typing import Annotated
+
+import jwt
+from fastapi import Depends, Request
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core.config import get_settings
+from app.core.errors import AuthError, ForbiddenError
+from app.core.security import API_TOKEN_PREFIX, decode_session_token, hash_api_token
+from app.db.session import get_db
+from app.models import ROLE_RANK, ApiToken, OrganizationMember, User
+
+DB = Annotated[Session, Depends(get_db)]
+
+
+@dataclass(frozen=True)
+class AuthContext:
+    user: User
+    org_id: uuid.UUID
+    role: str
+    via: str = "session"  # session | token
+    scopes: tuple[str, ...] = field(default_factory=lambda: ("read", "write"))
+    token_id: uuid.UUID | None = None
+
+    @property
+    def user_id(self) -> uuid.UUID:
+        return self.user.id
+
+    def has_role(self, minimum: str) -> bool:
+        return ROLE_RANK[self.role] >= ROLE_RANK[minimum]
+
+
+def _client_ip(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+def client_ip(request: Request) -> str:
+    return _client_ip(request)
+
+
+def _membership(db: Session, user_id: uuid.UUID, org_id: uuid.UUID) -> OrganizationMember | None:
+    return db.scalar(
+        select(OrganizationMember).where(
+            OrganizationMember.user_id == user_id, OrganizationMember.organization_id == org_id
+        )
+    )
+
+
+def _from_api_token(db: Session, raw: str) -> AuthContext:
+    token = db.scalar(select(ApiToken).where(ApiToken.token_hash == hash_api_token(raw)))
+    now = datetime.now(UTC)
+    if token is None or token.revoked_at is not None:
+        raise AuthError("Invalid API token")
+    if token.expires_at is not None and token.expires_at.replace(tzinfo=token.expires_at.tzinfo or UTC) < now:
+        raise AuthError("API token has expired")
+    user = db.get(User, token.user_id)
+    membership = _membership(db, token.user_id, token.organization_id)
+    if user is None or not user.is_active or membership is None:
+        raise AuthError("API token owner no longer has access")
+    token.last_used_at = now
+    db.commit()
+    return AuthContext(user=user, org_id=token.organization_id, role=membership.role, via="token",
+                       scopes=tuple(token.scopes or ["read"]), token_id=token.id)
+
+
+def get_current_user(request: Request, db: DB) -> tuple[User, uuid.UUID | None]:
+    """Resolve the user from the session cookie (no organization requirement)."""
+    raw = request.cookies.get(get_settings().session_cookie_name)
+    if not raw:
+        raise AuthError("Not authenticated")
+    try:
+        payload = decode_session_token(raw)
+        user_id = uuid.UUID(payload["sub"])
+        org_id = uuid.UUID(payload["org"]) if payload.get("org") else None
+    except (jwt.PyJWTError, ValueError, KeyError) as exc:
+        raise AuthError("Session is invalid or expired") from exc
+    user = db.get(User, user_id)
+    if user is None or not user.is_active:
+        raise AuthError("Session is invalid or expired")
+    return user, org_id
+
+
+def get_context(request: Request, db: DB) -> AuthContext:
+    auth_header = request.headers.get("authorization", "")
+    if auth_header.lower().startswith("bearer "):
+        raw = auth_header[7:].strip()
+        if raw.startswith(API_TOKEN_PREFIX):
+            return _from_api_token(db, raw)
+        raise AuthError("Unsupported bearer token")
+
+    user, org_id = get_current_user(request, db)
+    if org_id is None:
+        raise ForbiddenError("No active organization", code="no_organization")
+    membership = _membership(db, user.id, org_id)
+    if membership is None:  # removed from org after the session was issued
+        raise ForbiddenError("You are no longer a member of this organization")
+    return AuthContext(user=user, org_id=org_id, role=membership.role)
+
+
+Ctx = Annotated[AuthContext, Depends(get_context)]
+
+
+def require_role(minimum: str, *, write: bool = False):
+    """Dependency factory enforcing a minimum org role (and the `write` scope for API tokens)."""
+
+    def checker(ctx: Ctx) -> AuthContext:
+        if not ctx.has_role(minimum):
+            raise ForbiddenError(f"This action requires the '{minimum}' role or higher")
+        if write and "write" not in ctx.scopes:
+            raise ForbiddenError("This API token does not have the 'write' scope")
+        return ctx
+
+    return checker
+
+
+MemberCtx = Annotated[AuthContext, Depends(require_role("member", write=True))]
+AdminCtx = Annotated[AuthContext, Depends(require_role("admin", write=True))]
+OwnerCtx = Annotated[AuthContext, Depends(require_role("owner", write=True))]

@@ -1,0 +1,68 @@
+# Local stack: PostgreSQL + Qdrant + backend + frontend (+ optional MCP server).
+#
+#   docker compose up -d postgres qdrant        # only the databases (recommended while developing)
+#   docker compose up -d --build                # everything
+#   docker compose --profile mcp up -d --build  # everything plus the MCP server on :8765
+#
+# Configuration is read from ./.env (copy .env.example). Never commit .env.
+
+name: nexusai
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: nexus
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-nexus}
+      POSTGRES_DB: nexusai
+    ports: ["5432:5432"]
+    volumes: [postgres_data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nexus -d nexusai"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  qdrant:
+    # Pin a specific version once you have pulled one: docker image inspect qdrant/qdrant:latest
+    image: qdrant/qdrant:latest
+    ports: ["6333:6333"]
+    volumes: [qdrant_data:/qdrant/storage]
+
+  backend:
+    build: ./backend
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://nexus:${POSTGRES_PASSWORD:-nexus}@postgres:5432/nexusai
+      QDRANT_URL: http://qdrant:6333
+      LOCAL_STORAGE_DIR: /data/uploads
+      CORS_ORIGINS: http://localhost:3000
+    ports: ["8000:8000"]
+    volumes: [uploads:/data/uploads]
+    depends_on:
+      postgres: { condition: service_healthy }
+      qdrant: { condition: service_started }
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        BACKEND_URL: http://backend:8000
+    ports: ["3000:3000"]
+    depends_on: [backend]
+
+  mcp:
+    build: ./mcp-server
+    profiles: [mcp]
+    environment:
+      NEXUS_API_URL: http://backend:8000
+      NEXUS_API_TOKEN: ${NEXUS_API_TOKEN:-}
+      MCP_HOST: 0.0.0.0
+      MCP_SERVER_TOKEN: ${MCP_SERVER_TOKEN:-}
+    ports: ["8765:8765"]
+    depends_on: [backend]
+
+volumes:
+  postgres_data:
+  qdrant_data:
+  uploads:
