@@ -82,7 +82,9 @@ def test_profile_update_and_password_change(client):
     assert client.patch("/api/v1/users/me", json={"full_name": "Alice A."}).json()["full_name"] == "Alice A."
     wrong = client.post("/api/v1/users/me/password", json={"current_password": "Wrong12345A",
                                                             "new_password": "NewPassword42x"})
-    assert wrong.status_code == 401
+    # 400, not 401: a 401 would make the browser treat the session as expired and sign the user out.
+    assert wrong.status_code == 400 and wrong.json()["error"]["code"] == "invalid_credentials"
+    assert client.get("/api/v1/auth/session").status_code == 200
     ok = client.post("/api/v1/users/me/password", json={"current_password": PASSWORD,
                                                          "new_password": "NewPassword42x"})
     assert ok.status_code == 200

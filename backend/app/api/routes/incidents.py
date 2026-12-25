@@ -4,6 +4,8 @@ from typing import Literal
 from fastapi import APIRouter, BackgroundTasks, Query, Request, Response, status
 
 from app.api.deps import DB, Ctx, MemberCtx, client_ip
+from app.core.config import get_settings
+from app.core.rate_limit import rate_limiter
 from app.incidents.log_parser import MAX_LOG_CHARS
 from app.models import Incident
 from app.schemas.common import Page
@@ -58,6 +60,7 @@ def list_incidents(ctx: Ctx, db: DB, q: str | None = Query(None, max_length=200)
 
 @router.post("/similar", response_model=list[SimilarIncident])
 def search_similar(body: SimilarIncidentsRequest, ctx: Ctx, db: DB) -> list[SimilarIncident]:
+    rate_limiter.check(f"search:{ctx.user_id}", get_settings().rate_limit_search_per_min)
     with tool_execution(ctx, "search_incidents", {"query": body.query}) as rec:
         found = incidents.similar_incidents(db, ctx.org_id, body.query, limit=body.limit)
         rec.summary = f"{len(found)} incidents"
@@ -115,6 +118,9 @@ def delete(incident_id: uuid.UUID, request: Request, ctx: MemberCtx, db: DB) -> 
 def investigate(incident_id: uuid.UUID, request: Request, ctx: MemberCtx, db: DB,
                 background: BackgroundTasks) -> AgentRunOut:
     """Start the LangGraph investigation agent for this incident. Poll /agents/runs/{id} for progress."""
+    s = get_settings()
+    rate_limiter.check_all((f"investigate:{ctx.user_id}", s.rate_limit_investigate_per_min, 60),
+                           (f"investigate-org:{ctx.org_id}", s.rate_limit_investigate_org_per_hour, 3600))
     from app.agents.runner import create_run, execute_run
 
     inc = incidents.get_incident(db, ctx.org_id, incident_id)

@@ -47,7 +47,7 @@ export default function AgentCenterPage() {
             <option value="cancelled">Cancelled</option>
           </Select>
           {runs.error && <ErrorState error={runs.error} onRetry={runs.reload} />}
-          <div className="overflow-hidden rounded-lg border border-line bg-surface">
+          <div className="overflow-hidden glass rounded-xl">
             {runs.loading && !runs.data ? (
               <SkeletonRows />
             ) : !runs.data?.items.length ? (
@@ -80,13 +80,13 @@ export default function AgentCenterPage() {
             <option value="mcp">MCP clients</option>
           </Select>
           {tools.error && <ErrorState error={tools.error} onRetry={tools.reload} />}
-          <div className="overflow-x-auto rounded-lg border border-line bg-surface">
+          <div className="overflow-x-auto glass rounded-xl">
             {tools.loading && !tools.data ? (
               <SkeletonRows />
             ) : !tools.data?.items.length ? (
               <EmptyState icon={Workflow} title="No tool executions recorded">Tool calls from the agent and from MCP clients are logged here with inputs, results and latency.</EmptyState>
             ) : (
-              <table className="w-full min-w-[640px] text-[13px]">
+              <table className="rtable w-full text-[13px] sm:min-w-[640px]">
                 <thead className="border-b border-line text-left text-xs text-fg-subtle">
                   <tr>
                     <th className="px-4 py-2 font-normal">Tool</th>
@@ -101,11 +101,11 @@ export default function AgentCenterPage() {
                   {tools.data.items.map((t) => (
                     <tr key={t.id}>
                       <td className="px-4 py-2 font-mono text-xs">{t.tool_name}</td>
-                      <td className="px-4 py-2"><Badge tone={t.source === "mcp" ? "accent" : "neutral"}>{t.source}</Badge></td>
-                      <td className="max-w-56 truncate px-4 py-2 font-mono text-xs text-fg-muted" title={JSON.stringify(t.input)}>{JSON.stringify(t.input)}</td>
-                      <td className="px-4 py-2 text-xs">{t.status === "success" ? t.output_summary : <span className="text-danger">{t.error}</span>}</td>
-                      <td className="px-4 py-2 text-right text-xs tabular-nums">{formatMs(t.latency_ms)}</td>
-                      <td className="px-4 py-2 text-right text-xs text-fg-subtle">{timeAgo(t.created_at)}</td>
+                      <td data-label="Caller" className="px-4 py-2"><Badge tone={t.source === "mcp" ? "accent" : "neutral"}>{t.source}</Badge></td>
+                      <td data-label="Input" className="max-w-56 truncate px-4 py-2 font-mono text-xs text-fg-muted" title={JSON.stringify(t.input)}>{JSON.stringify(t.input)}</td>
+                      <td data-label="Result" className="px-4 py-2 text-xs">{t.status === "success" ? t.output_summary : <span className="text-danger">{t.error}</span>}</td>
+                      <td data-label="Latency" className="px-4 py-2 text-right text-xs tabular-nums">{formatMs(t.latency_ms)}</td>
+                      <td data-label="When" className="px-4 py-2 text-right text-xs text-fg-subtle">{timeAgo(t.created_at)}</td>
                     </tr>
                   ))}
                 </tbody>

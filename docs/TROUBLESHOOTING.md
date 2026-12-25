@@ -51,7 +51,8 @@ Backend logs are in the terminal running uvicorn (JSON lines).
 | Answer says "I don't have enough information" | retrieval found nothing relevant | upload the relevant document; check the query in Knowledge Base → Retrieval test |
 | Answer is cut off with "The response was interrupted" | stream aborted (Stop button, network, LLM error) | ask again; check backend logs |
 | Streaming arrives all at once | a proxy buffers SSE | the backend sends `X-Accel-Buffering: no`; disable buffering in custom proxies |
-| `429 rate_limited` | more than `RATE_LIMIT_CHAT_PER_MIN` (30) questions per minute | wait a minute or raise the limit |
+| `429 rate_limited` | a rate limit was hit, for example more than `RATE_LIMIT_CHAT_PER_MIN` (30) questions per minute | wait the number of seconds in the message (also in the `Retry-After` header) or raise the matching `RATE_LIMIT_*` setting in `backend\.env` |
+| `413 payload_too_large` | an upload over `MAX_UPLOAD_MB` (20) or a JSON body over `MAX_JSON_BODY_KB` (1024) | split the file or the pasted logs, or raise the limit |
 
 ## Authentication
 

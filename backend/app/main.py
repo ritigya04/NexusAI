@@ -24,6 +24,7 @@ from app.api.routes import (
 from app.core.config import get_settings
 from app.core.errors import install_error_handlers
 from app.core.logging import configure_logging
+from app.core.middleware import RequestGuardMiddleware, SecurityHeadersMiddleware
 from app.db.session import get_engine
 from app.llm.client import llm_available
 from app.rag.vector_store import get_vector_store
@@ -48,8 +49,10 @@ def create_app() -> FastAPI:
         version="0.1.0",
         description="Enterprise knowledge and incident intelligence copilot.",
         lifespan=lifespan,
-        docs_url="/docs",
-        redoc_url="/redoc",
+        # Interactive docs reveal every route and schema; serve them only outside production.
+        docs_url=None if settings.environment == "production" else "/docs",
+        redoc_url=None if settings.environment == "production" else "/redoc",
+        openapi_url=None if settings.environment == "production" else "/openapi.json",
     )
     install_error_handlers(app)
     app.add_middleware(
@@ -57,13 +60,10 @@ def create_app() -> FastAPI:
         allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE"], allow_headers=["Content-Type", "Authorization"],
     )
 
-    @app.middleware("http")
-    async def security_headers(request, call_next):
-        response = await call_next(request)
-        response.headers.setdefault("X-Content-Type-Options", "nosniff")
-        response.headers.setdefault("X-Frame-Options", "DENY")
-        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-        return response
+    # Outermost first: headers wrap everything, then the guard rejects floods and oversized bodies before
+    # CORS, routing and body parsing run.
+    app.add_middleware(RequestGuardMiddleware)
+    app.add_middleware(SecurityHeadersMiddleware)
 
     api = APIRouter(prefix=settings.api_prefix)
     for module in (auth, users, organizations, tokens, documents, search, chat, incidents, github, agents,

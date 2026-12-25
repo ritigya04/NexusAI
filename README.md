@@ -20,7 +20,7 @@ Every answer shows where it came from. When the evidence is not there, NexusAI s
 | GitHub intelligence | Encrypted fine-grained token, repositories, file browser, commits with diffs, issues, code search, LLM repository analysis, docs import into the knowledge base. |
 | MCP server | 8 tools, 2 resources, 2 prompts over STDIO and Streamable HTTP, scoped API tokens, two-step confirmation for issue creation. |
 | Evaluation & monitoring | Golden-dataset runs comparing dense / BM25 / hybrid / hybrid+rerank (precision@k, recall@k, MRR, hit rate) and optional LLM-judged faithfulness, relevance and citation correctness. Latency, tokens, estimated cost, tool executions, feedback. |
-| Security | Argon2id passwords, httpOnly SameSite session cookie, RBAC (owner/admin/member/viewer), tenant isolation on every SQL and vector query, prompt-injection-aware prompts, rate limiting, upload validation, audit log. |
+| Security | Argon2id passwords, httpOnly SameSite session cookie, RBAC (owner/admin/member/viewer), tenant isolation on every SQL and vector query, prompt-injection-aware prompts, per-user and per-organization rate limits with `Retry-After`, request size limits, spoof-resistant client IPs, CSP and security headers, upload validation by file signature, audit log. |
 
 ## Technology
 
@@ -146,10 +146,10 @@ powershell -ExecutionPolicy Bypass -File scripts\test-all.ps1
 
 | Suite | Command | Count |
 | --- | --- | --- |
-| Backend (auth, tenancy, ingestion, retrieval, chat/SSE, incidents, agent + approval, GitHub, evaluation, migrations) | `cd backend; uv run pytest` | 67 tests |
-| Same suite on real PostgreSQL | set `TEST_DATABASE_URL`, then `uv run pytest` | 67 tests |
+| Backend (auth, tenancy, ingestion, retrieval, chat/SSE, incidents, agent + approval, GitHub, evaluation, migrations, abuse protection) | `cd backend; uv run pytest` | 79 tests |
+| Same suite on real PostgreSQL | set `TEST_DATABASE_URL`, then `uv run pytest` | 79 tests |
 | MCP server (all tools, resources, prompts, validation) | `cd mcp-server; uv run pytest` | 9 tests |
-| Frontend (components, SSE parser, schemas) | `cd frontend; npm test` | 11 tests |
+| Frontend (components, SSE parser, schemas, session handling) | `cd frontend; npm test` | 14 tests |
 | Frontend types / lint / build | `npm run typecheck`, `npm run lint`, `npm run build` | |
 
 The backend suite runs offline: in-memory Qdrant, a hash embedder, a scripted fake LLM and a mocked GitHub API.
@@ -203,6 +203,12 @@ Frontend on Vercel, backend on Render (Docker), PostgreSQL on Neon, vectors on Q
 R2. All have free tiers suitable for a demo; limits and costs are in [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md).
 
 ## Screenshots
+
+![Landing page](docs/screenshots/landing.png)
+
+| Dark theme | Light theme |
+| --- | --- |
+| ![Sign in, dark](docs/screenshots/login-dark.png) | ![Sign in, light](docs/screenshots/login-light.png) |
 
 `docs/screenshots/` holds images for this README. To add your own:
 

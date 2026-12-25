@@ -31,7 +31,7 @@ export function Dialog({
           <RadixDialog.Portal forceMount>
             <RadixDialog.Overlay asChild forceMount>
               <motion.div
-                className="fixed inset-0 z-50 bg-black/50"
+                className="fixed inset-0 z-50 bg-slate-950/50 dark:bg-black/60"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
@@ -41,7 +41,7 @@ export function Dialog({
             <RadixDialog.Content asChild forceMount>
               <motion.div
                 className={cn(
-                  "fixed top-[12vh] left-1/2 z-50 flex max-h-[76vh] w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 flex-col rounded-lg border border-line bg-surface shadow-2xl shadow-black/30",
+                  "glass-blur edge-glow fixed top-[8vh] left-1/2 z-50 flex max-h-[84vh] w-[calc(100vw-1.5rem)] max-w-lg -translate-x-1/2 flex-col rounded-2xl shadow-2xl shadow-black/40 sm:top-[12vh] sm:max-h-[76vh]",
                   className,
                 )}
                 initial={{ opacity: 0, y: -8, scale: 0.98 }}
@@ -58,7 +58,7 @@ export function Dialog({
                       <RadixDialog.Description className="sr-only">{title}</RadixDialog.Description>
                     )}
                   </div>
-                  <RadixDialog.Close className="rounded p-1 text-fg-subtle hover:bg-surface-2 hover:text-fg" aria-label="Close">
+                  <RadixDialog.Close className="-m-1.5 grid h-10 w-10 place-items-center rounded-md text-fg-subtle hover:bg-surface-2 hover:text-fg sm:h-8 sm:w-8" aria-label="Close">
                     <X className="h-4 w-4" />
                   </RadixDialog.Close>
                 </div>
@@ -101,7 +101,7 @@ export function ConfirmDialog({
           <button
             type="button"
             onClick={() => onOpenChange(false)}
-            className="h-8 rounded-md border border-line px-3 text-[13px] hover:bg-surface-2"
+            className="h-10 rounded-md border border-line px-3.5 text-[13px] hover:bg-surface-2 sm:h-9"
           >
             Cancel
           </button>
@@ -109,7 +109,7 @@ export function ConfirmDialog({
             type="button"
             onClick={onConfirm}
             disabled={loading}
-            className="h-8 rounded-md bg-danger px-3 text-[13px] font-medium text-white hover:brightness-110 disabled:opacity-60"
+            className="h-10 rounded-md bg-danger px-3.5 text-[13px] font-medium text-white hover:brightness-110 disabled:opacity-60 sm:h-9"
           >
             {loading ? "Working…" : confirmLabel}
           </button>

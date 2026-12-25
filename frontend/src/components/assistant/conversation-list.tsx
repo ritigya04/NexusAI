@@ -83,8 +83,10 @@ export function ConversationList({
                 <Link
                   href={`/assistant/${c.id}`}
                   className={cn(
-                    "flex items-center gap-2 rounded-md py-1.5 pr-8 pl-2 text-[13px]",
-                    c.id === activeId ? "bg-surface-2 text-fg" : "text-fg-muted hover:bg-surface-2 hover:text-fg",
+                    "flex min-h-11 items-center gap-2.5 rounded-lg border py-1.5 pr-9 pl-2.5 text-[13px] transition-colors",
+                    c.id === activeId
+                      ? "border-accent/35 bg-accent/10 text-fg"
+                      : "border-transparent text-fg-muted hover:bg-surface-2/70 hover:text-fg",
                   )}
                 >
                   <MessageSquare className="h-3.5 w-3.5 shrink-0 opacity-60" aria-hidden />
@@ -93,8 +95,8 @@ export function ConversationList({
                     <span className="block text-[11px] text-fg-subtle">{timeAgo(c.updated_at)}</span>
                   </span>
                 </Link>
-                <div className="absolute top-1.5 right-1 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100">
-                  <Menu trigger={<button className="rounded p-1 text-fg-subtle hover:bg-surface hover:text-fg" aria-label={`Actions for ${c.title}`}><MoreHorizontal className="h-3.5 w-3.5" /></button>}>
+                <div className="absolute top-1/2 right-1 -translate-y-1/2 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
+                  <Menu trigger={<button className="grid h-9 w-9 place-items-center rounded-md text-fg-subtle hover:bg-surface hover:text-fg sm:h-7 sm:w-7" aria-label={`Actions for ${c.title}`}><MoreHorizontal className="h-3.5 w-3.5" /></button>}>
                     <MenuItem onSelect={() => { setRenaming(c); setTitle(c.title); }}><Pencil className="h-3.5 w-3.5" /> Rename</MenuItem>
                     <MenuItem danger onSelect={() => setDeleting(c)}><Trash2 className="h-3.5 w-3.5" /> Delete</MenuItem>
                   </Menu>

@@ -7,7 +7,9 @@ from fastapi import APIRouter, BackgroundTasks, Query, Request, Response, status
 from sqlalchemy import select
 
 from app.api.deps import DB, AdminCtx, Ctx, MemberCtx, client_ip
+from app.core.config import get_settings
 from app.core.errors import AppError
+from app.core.rate_limit import rate_limiter
 from app.ingestion.pipeline import process_document
 from app.models import Repository
 from app.schemas.knowledge import DocumentOut
@@ -42,6 +44,7 @@ def github_status(ctx: Ctx, db: DB) -> GithubStatus:
 
 @router.put("/connection", response_model=GithubStatus)
 def connect(body: GithubConnectRequest, request: Request, ctx: AdminCtx, db: DB) -> GithubStatus:
+    rate_limiter.check(f"github:{ctx.user_id}", get_settings().rate_limit_github_per_min)
     conn = gh_service.connect(db, ctx.org_id, ctx.user_id, body.token.strip())
     audit.record(db, "github.connect", org_id=ctx.org_id, user_id=ctx.user_id, target_type="github",
                  details={"login": conn.github_login}, ip=client_ip(request))
@@ -80,6 +83,7 @@ def list_tracked(ctx: Ctx, db: DB) -> list[RepositoryOut]:
 
 @router.post("/repositories", response_model=RepositoryOut, status_code=status.HTTP_201_CREATED)
 def track(body: TrackRepoRequest, request: Request, ctx: MemberCtx, db: DB) -> RepositoryOut:
+    rate_limiter.check(f"github:{ctx.user_id}", get_settings().rate_limit_github_per_min)
     repo = gh_service.track_repository(db, ctx.org_id, body.full_name)
     audit.record(db, "github.repo_track", org_id=ctx.org_id, user_id=ctx.user_id, target_type="repository",
                  target_id=repo.id, details={"repo": repo.full_name}, ip=client_ip(request))
@@ -192,6 +196,7 @@ def search_code(repo_id: uuid.UUID, ctx: Ctx, db: DB, q: str = Query(..., min_le
 
 @router.post("/repositories/{repo_id}/analyze", response_model=RepositoryOut)
 def analyze(repo_id: uuid.UUID, ctx: MemberCtx, db: DB) -> RepositoryOut:
+    rate_limiter.check(f"github:{ctx.user_id}", get_settings().rate_limit_github_per_min)
     repo = gh_service.get_repository(db, ctx.org_id, repo_id)
     return RepositoryOut.model_validate(gh_service.analyze_repository(db, ctx.org_id, ctx.user_id, repo))
 
@@ -200,6 +205,7 @@ def analyze(repo_id: uuid.UUID, ctx: MemberCtx, db: DB) -> RepositoryOut:
              status_code=status.HTTP_202_ACCEPTED)
 def sync_docs(repo_id: uuid.UUID, request: Request, ctx: MemberCtx, db: DB,
               background: BackgroundTasks) -> list[DocumentOut]:
+    rate_limiter.check(f"github:{ctx.user_id}", get_settings().rate_limit_github_per_min)
     repo = gh_service.get_repository(db, ctx.org_id, repo_id)
     docs = gh_service.sync_documentation(db, ctx.org_id, ctx.user_id, repo)
     for d in docs:

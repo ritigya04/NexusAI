@@ -59,6 +59,15 @@ class RateLimitError(AppError):
     status_code = 429
     code = "rate_limited"
 
+    def __init__(self, message: str, *, retry_after: int = 60, **kwargs: Any) -> None:
+        super().__init__(message, **kwargs)
+        self.retry_after = retry_after
+
+
+class PayloadTooLargeError(AppError):
+    status_code = 413
+    code = "payload_too_large"
+
 
 def _body(code: str, message: str, details: Any = None) -> dict[str, Any]:
     return {"error": {"code": code, "message": message, "details": details}}
@@ -67,7 +76,7 @@ def _body(code: str, message: str, details: Any = None) -> dict[str, Any]:
 def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(AppError)
     async def app_error_handler(_: Request, exc: AppError) -> JSONResponse:
-        headers = {"Retry-After": "60"} if isinstance(exc, RateLimitError) else None
+        headers = {"Retry-After": str(exc.retry_after)} if isinstance(exc, RateLimitError) else None
         return JSONResponse(_body(exc.code, exc.message, exc.details), exc.status_code, headers=headers)
 
     @app.exception_handler(RequestValidationError)

@@ -1,9 +1,11 @@
 "use client";
 
 import { AdaptiveDpr, PerformanceMonitor } from "@react-three/drei";
-import { Canvas, useFrame } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useMemo, useRef, useState } from "react";
 import * as THREE from "three";
+
+import { pointer as windowPointer } from "./pointer";
 
 /**
  * Sources converging into an answer: four clusters of nodes (docs, logs, incidents, code), each feeding a hub,
@@ -99,7 +101,7 @@ function Network({ animate }: { animate: boolean }) {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
     geometry.setAttribute("color", new THREE.BufferAttribute(lineColors, 3));
-    const material = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.22 });
+    const material = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.3 });
     return new THREE.LineSegments(geometry, material);
   }, [graph, colors]);
 
@@ -119,15 +121,98 @@ function Network({ animate }: { animate: boolean }) {
     return { state, geometry, material, rand };
   }, [graph]);
 
+  // Three tilted orbits around the core: where retrieved evidence circles before it reaches an answer.
+  const rings = useMemo(() => {
+    const accent = cssColor("--accent", "#38bdf8");
+    const ai = cssColor("--ai", "#a5b4fc");
+    return [
+      { r: 1.45, tilt: [1.2, 0.2, 0], color: accent, opacity: 0.35 },
+      { r: 2.35, tilt: [1.35, -0.35, 0.4], color: ai, opacity: 0.22 },
+      { r: 3.3, tilt: [1.1, 0.45, -0.3], color: accent, opacity: 0.14 },
+    ].map(({ r, tilt, color, opacity }) => {
+      const pts = Array.from({ length: 129 }, (_, i) => {
+        const a = (i / 128) * Math.PI * 2;
+        return new THREE.Vector3(Math.cos(a) * r, Math.sin(a) * r, 0);
+      });
+      const loop = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(pts),
+        new THREE.LineBasicMaterial({ color, transparent: true, opacity }),
+      );
+      loop.rotation.set(tilt[0]!, tilt[1]!, tilt[2]!);
+      return loop;
+    });
+  }, []);
+
+  // Glow: one Points layer of soft radial sprites over every node, plus a larger halo on hubs and the core.
+  // Additive on dark backgrounds (reads as bloom), normal blending on light ones. One draw call, no
+  // post-processing pass.
+  const glow = useMemo(() => {
+    const dark = typeof document !== "undefined" && document.documentElement.classList.contains("dark");
+    const c = document.createElement("canvas");
+    c.width = c.height = 64;
+    const g = c.getContext("2d")!;
+    const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grad.addColorStop(0, "rgba(255,255,255,1)");
+    grad.addColorStop(0.25, "rgba(255,255,255,0.45)");
+    grad.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 64, 64);
+    const texture = new THREE.CanvasTexture(c);
+    const make = (points: THREE.Vector3[], tints: THREE.Color[], size: number, opacity: number) => {
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(points.flatMap((p) => [p.x, p.y, p.z])), 3));
+      geometry.setAttribute("color", new THREE.BufferAttribute(new Float32Array(tints.flatMap((t) => [t.r, t.g, t.b])), 3));
+      const material = new THREE.PointsMaterial({
+        map: texture, size, vertexColors: true, transparent: true, opacity, depthWrite: false, toneMapped: false,
+        blending: dark ? THREE.AdditiveBlending : THREE.NormalBlending,
+      });
+      return new THREE.Points(geometry, material);
+    };
+    return [
+      make(graph.nodes.map((n) => n.position), graph.nodes.map((n) => colors[n.source]!), 0.42, dark ? 0.55 : 0.35),
+      make(graph.hubs, colors, 1.5, dark ? 0.8 : 0.45),
+      make([new THREE.Vector3(0, 0, 0)], [fg], 2.2, dark ? 0.55 : 0.25),
+    ];
+  }, [graph, colors, fg]);
+
   const pointer = useRef({ x: 0, y: 0 });
+  const stars = useRef<THREE.Points>(null);
+  // Full-screen layout: the graph sits in the right half on desktop and behind the text on narrow screens.
+  const width = useThree((s) => s.size.width);
+  const wide = width >= 1024;
+
+  const starfield = useMemo(() => {
+    const rand = seeded(23);
+    const positions = new Float32Array(900 * 3);
+    for (let i = 0; i < 900; i++) {
+      const r = 7 + rand() * 9;
+      const t = rand() * Math.PI * 2;
+      const u = rand() * 2 - 1;
+      const k = Math.sqrt(1 - u * u);
+      positions.set([r * k * Math.cos(t), r * k * Math.sin(t) * 0.7, -Math.abs(r * u) - 2], i * 3);
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    const material = new THREE.PointsMaterial({ size: 0.035, color: fg, transparent: true, opacity: 0.55, sizeAttenuation: true, toneMapped: false });
+    return { geometry, material };
+  }, [fg]);
 
   useFrame((frame, delta) => {
-    pointer.current.x += (frame.pointer.x - pointer.current.x) * 0.04;
-    pointer.current.y += (frame.pointer.y - pointer.current.y) * 0.04;
+    pointer.current.x += (windowPointer.x - pointer.current.x) * 0.05;
+    pointer.current.y += (windowPointer.y - pointer.current.y) * 0.05;
     if (group.current) {
-      if (animate) group.current.rotation.y += delta * 0.06;
-      group.current.rotation.x = pointer.current.y * 0.18;
+      group.current.position.set(wide ? 2.6 : 0, wide ? 0 : 0.9, 0);
+      group.current.scale.setScalar(wide ? 1.05 : 0.8);
+      // A slow sway plus pointer parallax: the scene leans toward the cursor.
+      const sway = animate ? Math.sin(frame.clock.elapsedTime * 0.25) * 0.14 : 0;
+      group.current.rotation.y = sway + pointer.current.x * 0.35;
+      group.current.rotation.x = pointer.current.y * -0.25;
       group.current.rotation.z = pointer.current.x * -0.06;
+    }
+    if (stars.current && animate) {
+      stars.current.rotation.z += delta * 0.008;
+      stars.current.position.x = pointer.current.x * -0.25;
+      stars.current.position.y = pointer.current.y * -0.15;
     }
     const pos = pulses.geometry.getAttribute("position") as THREE.BufferAttribute;
     const col = pulses.geometry.getAttribute("color") as THREE.BufferAttribute;
@@ -152,8 +237,12 @@ function Network({ animate }: { animate: boolean }) {
   });
 
   return (
+    <>
+    <points ref={stars} geometry={starfield.geometry} material={starfield.material} />
     <group ref={group}>
+      {rings.map((r, i) => <primitive key={i} object={r} />)}
       <primitive object={lines} />
+      {glow.map((g2, i) => <primitive key={`glow-${i}`} object={g2} />)}
       <primitive object={nodeMesh} />
       <points ref={pulseRef} geometry={pulses.geometry} material={pulses.material} />
       <mesh ref={core}>
@@ -161,20 +250,22 @@ function Network({ animate }: { animate: boolean }) {
         <meshBasicMaterial color={fg} toneMapped={false} />
       </mesh>
     </group>
+    </>
   );
 }
 
-export default function KnowledgeNetwork({ reducedMotion }: { reducedMotion: boolean }) {
-  const [dpr, setDpr] = useState(1.5);
+export default function KnowledgeNetwork({ reducedMotion, paused = false }: { reducedMotion: boolean; paused?: boolean }) {
+  // Capped device pixel ratio: the layer is slightly blurred anyway, so extra pixels buy nothing.
+  const [dpr, setDpr] = useState(1.25);
   return (
     <Canvas
-      camera={{ position: [0, 0, 8.6], fov: 45 }}
+      camera={{ position: [0, 0, 10.5], fov: 45 }}
       dpr={dpr}
       gl={{ antialias: true, alpha: true, powerPreference: "low-power" }}
-      frameloop={reducedMotion ? "demand" : "always"}
+      frameloop={paused ? "never" : reducedMotion ? "demand" : "always"}
       aria-hidden
     >
-      <PerformanceMonitor onDecline={() => setDpr(1)} onIncline={() => setDpr(1.5)} />
+      <PerformanceMonitor onDecline={() => setDpr(0.85)} onIncline={() => setDpr(1.25)} />
       <AdaptiveDpr pixelated />
       <Network animate={!reducedMotion} />
     </Canvas>

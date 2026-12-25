@@ -7,6 +7,7 @@ import { Suspense, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
+import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/feedback";
 import { Field, Input } from "@/components/ui/form";
@@ -42,14 +43,14 @@ function LoginForm() {
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
       {error && <ErrorState error={new Error(error)} />}
-      <Field label="Email" htmlFor="email" error={formState.errors.email?.message}>
-        <Input id="email" type="email" autoComplete="email" autoFocus aria-invalid={!!formState.errors.email} {...register("email")} />
+      <Field label="Email address" htmlFor="email" error={formState.errors.email?.message}>
+        <Input id="email" type="email" autoComplete="email" autoFocus placeholder="you@company.com" aria-invalid={!!formState.errors.email} {...register("email")} />
       </Field>
       <Field label="Password" htmlFor="password" error={formState.errors.password?.message}>
         <Input id="password" type="password" autoComplete="current-password" aria-invalid={!!formState.errors.password} {...register("password")} />
       </Field>
-      <Button type="submit" variant="primary" className="w-full justify-center" loading={formState.isSubmitting}>
-        Log in
+      <Button type="submit" variant="primary" className="h-11 w-full justify-center text-sm sm:h-11" loading={formState.isSubmitting}>
+        Sign in
       </Button>
     </form>
   );
@@ -57,19 +58,24 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <div className="space-y-6">
-      <div className="space-y-1">
-        <h1 className="text-xl font-semibold tracking-[-0.01em]">Log in to NexusAI</h1>
-        <p className="text-[13px] text-fg-muted">
-          New here?{" "}
-          <Link href="/register" className="text-accent hover:underline">
-            Create an account
-          </Link>
-        </p>
+    <div className="space-y-7">
+      <div className="space-y-2 text-center">
+        <Link href="/" className="mx-auto mb-5 flex w-fit items-center gap-2.5">
+          <Logo className="h-7 w-7" />
+          <span className="text-xl font-semibold tracking-[-0.02em]">NexusAI</span>
+        </Link>
+        <h1 className="text-2xl font-semibold tracking-[-0.02em] sm:text-[28px]">Welcome back</h1>
+        <p className="text-sm text-fg-muted">Sign in to your NexusAI workspace</p>
       </div>
       <Suspense>
         <LoginForm />
       </Suspense>
+      <p className="text-center text-sm text-fg-muted">
+        Don&apos;t have an account?{" "}
+        <Link href="/register" className="font-medium text-accent hover:underline">
+          Sign up
+        </Link>
+      </p>
     </div>
   );
 }

@@ -13,7 +13,7 @@ export function Menu({ trigger, children, align = "end" }: { trigger: ReactNode;
         <Dropdown.Content
           align={align}
           sideOffset={6}
-          className="z-50 min-w-48 rounded-md border border-line bg-surface p-1 shadow-xl shadow-black/20"
+          className="glass-blur z-50 min-w-48 rounded-lg p-1 shadow-xl shadow-black/30"
         >
           {children}
         </Dropdown.Content>

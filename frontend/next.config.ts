@@ -4,6 +4,24 @@ import type { NextConfig } from "next";
 // FastAPI, so the session cookie is first-party (SameSite=Lax works) and the backend URL never needs to be
 // exposed through a NEXT_PUBLIC_ variable.
 const backendUrl = process.env.BACKEND_URL ?? "http://localhost:8000";
+const dev = process.env.NODE_ENV !== "production";
+
+// Content-Security-Policy. Everything is served from this origin (the API is proxied below), so scripts,
+// styles, fonts and connections are limited to 'self'. Next.js injects inline bootstrap scripts, which
+// needs 'unsafe-inline' unless every page is rendered dynamically with a nonce; 'unsafe-eval' and
+// websocket connections are added only in development for hot reload.
+const csp = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  `connect-src 'self'${dev ? " ws: wss:" : ""}`,
+  "frame-ancestors 'none'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+].join("; ");
 
 const nextConfig: NextConfig = {
   output: "standalone",
@@ -26,6 +44,8 @@ const nextConfig: NextConfig = {
           { key: "X-Frame-Options", value: "DENY" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+          { key: "Content-Security-Policy", value: csp },
+          { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
         ],
       },
     ];

@@ -19,13 +19,16 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
     <PageContainer>
       <PageHeader title="Settings" description="Appearance, API tokens for MCP clients, organization members and your profile." />
       <div className="grid gap-8 md:grid-cols-[180px_1fr]">
-        <nav aria-label="Settings" className="flex gap-1 overflow-x-auto md:flex-col">
+        <nav aria-label="Settings" className="no-scrollbar flex gap-1 overflow-x-auto md:flex-col">
           {LINKS.map((l) => (
             <Link
               key={l.href}
               href={l.href}
               aria-current={pathname === l.href ? "page" : undefined}
-              className={cn("rounded-md px-3 py-1.5 text-[13px] whitespace-nowrap", pathname === l.href ? "bg-surface-2 text-fg" : "text-fg-muted hover:text-fg")}
+              className={cn(
+                "inline-flex min-h-11 items-center rounded-lg border px-3 text-[13px] whitespace-nowrap transition-colors sm:min-h-9",
+                pathname === l.href ? "border-accent/40 bg-accent/10 font-medium text-fg shadow-[0_0_16px_-8px_var(--accent)]" : "border-transparent text-fg-muted hover:bg-surface-2/70 hover:text-fg",
+              )}
             >
               {l.label}
             </Link>

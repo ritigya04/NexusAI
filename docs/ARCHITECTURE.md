@@ -75,12 +75,25 @@ production, and the backend URL never appears in client code.
 - **Session:** `(app)/layout.tsx` loads `/auth/session` once and provides it through `SessionProvider`; `can(role)`
   hides actions a role cannot perform (the API enforces the same rule).
 - **Streaming:** the assistant reads Server-Sent Events from `fetch()` with an incremental parser (`readSse`).
-- **Design system:** CSS variables in `globals.css` exposed to Tailwind 4 via `@theme`. Dark-first with a light theme.
-  Four provenance colors (docs, logs, incidents, code) identify evidence sources everywhere: 3D hero, citation
-  chips, evidence ids, charts.
-- **3D:** `knowledge-network.tsx` uses React Three Fiber and Drei (`PerformanceMonitor`, `AdaptiveDpr`), is loaded
-  with `next/dynamic` (`ssr: false`) only on the landing page, falls back to a static SVG when WebGL is missing,
-  and stops animating under `prefers-reduced-motion`.
+- **Design system ("Obsidian & Frost"):** semantic CSS variables in `globals.css` exposed to Tailwind 4 via
+  `@theme`, with a dark theme (obsidian glass) and a light theme (porcelain frost); components never hardcode
+  colors, so both themes keep their contrast. Utilities: `glass` (translucent card, no blur, cheap in lists),
+  `glass-blur` (backdrop blur, reserved for the nav bars, sidebar, drawers and dialogs), `edge-glow` (luminous top
+  edge) and `gradient-ring` (a 1px gradient border painted with `mask-composite`). The ambient mesh and grid are
+  one fixed, static layer. Four provenance colors (docs, logs, incidents, code) plus `ai` identify evidence sources
+  everywhere: hero, citation chips, evidence ids, retrieval ranks, charts.
+- **Responsive shell:** the sidebar is a floating glass panel on desktop and a slide-over drawer below `lg`. The
+  assistant's history and sources columns become drawers on small screens; a citation chip opens the sources
+  drawer at the cited passage. Data tables turn into stacked cards below 640 px (`.rtable`), so no page scrolls
+  sideways. Selects are a styled Radix menu with the native select's API (`Select` in `ui/form.tsx`). Mobile
+  controls meet the 44 px touch-target guideline.
+- **3D and canvas:** `knowledge-network.tsx` (React Three Fiber, Drei `PerformanceMonitor`/`AdaptiveDpr`) draws the
+  orbital graph that fills the landing hero background (`landing-backdrop.tsx`): slightly blurred, following the
+  pointer through window events (the layer itself ignores clicks), fading out with a scroll-linked opacity as the
+  next section rises and back in on the way up; when fully faded its render loop stops; `spiral-galaxy.tsx` draws the sign-in backdrop on a 2D canvas (static layers cached
+  offscreen, stars drawn with `fillRect`, glow sprites pre-rendered, DPR capped at 1.5, fewer particles on
+  phones). Both load with `next/dynamic` after the page renders, so they add nothing to first paint, and both
+  stop animating under `prefers-reduced-motion`. Measured on a 2-core VM without a GPU: the galaxy holds 60 fps.
 - **Motion:** page transitions, dialogs, toasts, the active-nav indicator and tab underline (`layoutId`), and
   chat message entry. `MotionConfig reducedMotion="user"` disables them for users who ask.
 
@@ -102,6 +115,18 @@ app/
 ```
 
 - **Thin routes, thick services**: the same service functions serve the HTTP API, the agent and the tests.
+- **Abuse protection** (`core/middleware.py`, `core/rate_limit.py`):
+  - A request guard rejects bodies over the limit with 413 before parsing (Content-Length and streamed bytes are
+    both checked; uploads up to `MAX_UPLOAD_MB`, JSON up to `MAX_JSON_BODY_KB`) and applies a per-IP ceiling to
+    every `/api` request.
+  - Expensive endpoints are limited per user **and** per organization: chat, upload and reprocess, retrieval
+    search, incident investigation, evaluation runs (per hour), GitHub analysis/sync, and reindex (per hour). A 429
+    carries a `Retry-After` header with the real seconds until a slot frees up.
+  - The client IP honors `X-Forwarded-For` only when the direct peer is a private or loopback address (our own
+    proxy), and then takes the right-most public hop, so a forged header cannot dodge per-IP limits.
+  - Security headers on every response (nosniff, frame denial, referrer policy, a deny-all CSP on JSON, HSTS in
+    production). The frontend sends its own CSP from `next.config.ts`. `/docs` and `/openapi.json` are disabled
+    in production.
 - **Errors** always have the shape `{"error": {"code", "message", "details"}}`; unhandled exceptions are logged
   with a stack trace and returned as a generic `internal_error`.
 - **Background work** (document ingestion, agent runs, evaluation runs) uses FastAPI `BackgroundTasks`. It runs after
@@ -198,6 +223,8 @@ execute_actions] → finalize`, with conditional edges and a PostgreSQL checkpoi
 - BM25 index lives in process memory per organization and is rebuilt when chunks change; fine up to tens of thousands
   of chunks per organization.
 - Rate limiting and the BM25 cache are per process; run one backend process or move them to Redis.
+- The frontend CSP allows `'unsafe-inline'` scripts because Next.js injects inline bootstrap scripts; removing it
+  needs per-request nonces, which makes every page dynamically rendered.
 - Background tasks run inside the web process; a restart during ingestion leaves a document in `processing`
   (use Reprocess). Agent runs waiting for approval survive restarts on PostgreSQL thanks to the checkpointer.
 - GitHub code search only covers default branches and has its own rate limit.

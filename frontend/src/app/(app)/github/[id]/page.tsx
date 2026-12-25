@@ -113,7 +113,7 @@ function Files({ repo }: { repo: Repository }) {
 
   return (
     <div className="grid gap-4 lg:grid-cols-[300px_1fr]">
-      <div className="overflow-hidden rounded-lg border border-line bg-surface">
+      <div className="overflow-hidden glass rounded-xl">
         <div className="flex flex-wrap items-center gap-1 border-b border-line px-3 py-2 text-xs">
           <button onClick={() => setPath("")} className="text-accent hover:underline">{repo.full_name.split("/")[1]}</button>
           {crumbs.map((c, i) => (
@@ -136,7 +136,7 @@ function Files({ repo }: { repo: Repository }) {
           </ul>
         )}
       </div>
-      <div className="min-w-0 overflow-hidden rounded-lg border border-line bg-surface">
+      <div className="min-w-0 overflow-hidden glass rounded-xl">
         {fileError ? (
           <div className="p-4"><ErrorState error={new Error(fileError)} /></div>
         ) : !file ? (
@@ -180,7 +180,7 @@ function Commits({ repo }: { repo: Repository }) {
   if (commits.error) return <ErrorState error={commits.error} onRetry={commits.reload} />;
   return (
     <>
-      <ul className="divide-y divide-line rounded-lg border border-line bg-surface">
+      <ul className="divide-y divide-line glass rounded-xl">
         {commits.loading && <li className="p-4"><Skeleton className="h-5" /></li>}
         {commits.data?.map((c) => (
           <li key={c.sha}>
@@ -256,7 +256,7 @@ function Issues({ repo }: { repo: Repository }) {
         {can("member") && <Button onClick={() => setCreating(true)}>New issue</Button>}
       </div>
       {issues.error && <ErrorState error={issues.error} onRetry={issues.reload} />}
-      <ul className="divide-y divide-line rounded-lg border border-line bg-surface">
+      <ul className="divide-y divide-line glass rounded-xl">
         {issues.loading && <li className="p-4"><Skeleton className="h-5" /></li>}
         {!issues.loading && !issues.data?.length && <li className="px-4 py-6 text-[13px] text-fg-muted">No {state === "all" ? "" : state} issues.</li>}
         {issues.data?.map((i) => (
@@ -307,7 +307,7 @@ function CodeSearch({ repo }: { repo: Repository }) {
       {error && <ErrorState error={new Error(error)} />}
       {result && (
         result.items.length ? (
-          <ul className="divide-y divide-line rounded-lg border border-line bg-surface">
+          <ul className="divide-y divide-line glass rounded-xl">
             <li className="px-4 py-2 text-xs text-fg-subtle">{result.total_count} match(es) on the default branch</li>
             {result.items.map((i) => (
               <li key={i.path} className="px-4 py-2"><a href={i.html_url} target="_blank" rel="noreferrer" className="font-mono text-xs text-code hover:underline">{i.path}</a></li>

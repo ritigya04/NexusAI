@@ -4,6 +4,7 @@ Tenant isolation starts here. The organization a request acts on is derived only
 server-side session (JWT cookie) or API token, never from request bodies, query strings or LLM output.
 """
 
+import ipaddress
 import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -40,11 +41,32 @@ class AuthContext:
         return ROLE_RANK[self.role] >= ROLE_RANK[minimum]
 
 
+def _is_private(address: str) -> bool:
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError:
+        return False
+    return ip.is_private or ip.is_loopback
+
+
 def _client_ip(request: Request) -> str:
+    """The caller's IP for rate limiting and audit logs.
+
+    X-Forwarded-For is client-controlled: anyone can send "X-Forwarded-For: 1.2.3.4". It is honored only
+    when the direct peer is a private or loopback address (our own proxy: the Next.js server, a load
+    balancer), and then the right-most public address is used, because proxies append on the right and a
+    client can only prepend on the left. A request arriving directly from the internet is keyed by its
+    real socket address, so spoofing the header cannot dodge per-IP limits.
+    """
+    peer = request.client.host if request.client else "unknown"
     forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
-    return request.client.host if request.client else "unknown"
+    if not forwarded or not _is_private(peer):
+        return peer
+    hops = [h.strip() for h in forwarded.split(",") if h.strip()]
+    for hop in reversed(hops):
+        if not _is_private(hop):
+            return hop
+    return hops[0] if hops else peer
 
 
 def client_ip(request: Request) -> str:

@@ -7,7 +7,9 @@ from fastapi import APIRouter, BackgroundTasks, Query, status
 from sqlalchemy import func, select
 
 from app.api.deps import DB, Ctx, MemberCtx
+from app.core.config import get_settings
 from app.core.errors import NotFoundError
+from app.core.rate_limit import rate_limiter
 from app.models import (
     AgentRun,
     Document,
@@ -28,6 +30,8 @@ router = APIRouter(prefix="/evaluations", tags=["evaluation & monitoring"])
 
 @router.post("/runs", response_model=EvalRunOut, status_code=status.HTTP_202_ACCEPTED)
 def create_run(body: EvalRunCreate, ctx: MemberCtx, db: DB, background: BackgroundTasks) -> EvalRunOut:
+    # Each run can make two LLM calls per question, so runs are limited per organization per hour.
+    rate_limiter.check(f"eval-org:{ctx.org_id}", get_settings().rate_limit_eval_org_per_hour, 3600)
     run = EvalRun(organization_id=ctx.org_id, created_by=ctx.user_id, name=body.name,
                   dataset=[i.model_dump() for i in body.items], item_count=len(body.items),
                   config={"top_k": body.top_k, "configurations": list(dict.fromkeys(body.configurations)),

@@ -47,8 +47,12 @@ class GitHubClient:
         except httpx.HTTPError as exc:
             raise GitHubError(f"Could not reach GitHub ({type(exc).__name__})") from exc
         if resp.status_code == 401:
-            raise GitHubError("GitHub rejected the token (expired or revoked)", code="github_auth_failed",
-                              status_code=401 if path == "/user" else 502)
+            # Never 401: in this API a 401 means "your NexusAI session is invalid" and makes the browser sign
+            # the user out. A token GitHub rejects while connecting is bad input (400); a stored token that
+            # stopped working later is an upstream failure (502).
+            raise GitHubError("GitHub rejected the token. Check that it is copied completely and has not "
+                              "expired or been revoked.", code="github_auth_failed",
+                              status_code=400 if path == "/user" else 502)
         if resp.status_code == 403 and resp.headers.get("x-ratelimit-remaining") == "0":
             raise GitHubError("GitHub API rate limit exceeded. Try again later.", code="github_rate_limited",
                               status_code=429)

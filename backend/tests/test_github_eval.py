@@ -17,7 +17,9 @@ def test_github_not_connected_is_explicit(client):
 def test_github_connect_rejects_bad_token(client):
     gh_service.set_transport(github_transport())
     r = client.put("/api/v1/github/connection", json={"token": "ghp_wrongtoken_00000000000"})
-    assert r.status_code == 401 and r.json()["error"]["code"] == "github_auth_failed"
+    # 400, not 401: a rejected GitHub token is bad input, not an expired NexusAI session.
+    assert r.status_code == 400 and r.json()["error"]["code"] == "github_auth_failed"
+    assert client.get("/api/v1/auth/session").status_code == 200
 
 
 def test_github_flow_and_token_encrypted_at_rest(client, fake_llm):

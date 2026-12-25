@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 
 import { Button } from "@/components/ui/button";
@@ -28,10 +28,12 @@ export function CreateIncidentDialog({ open, onOpenChange }: { open: boolean; on
   const router = useRouter();
   const { notify } = useToast();
   const repos = useApi<Repository[]>(open ? "/github/repositories" : null);
-  const { register, handleSubmit, formState, reset } = useForm<Values>({
+  const { register, handleSubmit, formState, reset, control, setValue } = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: { title: "", description: "", severity: "sev3", service: "", environment: "production", repository_id: "", logs: "" },
   });
+  const severity = useWatch({ control, name: "severity" });
+  const repositoryId = useWatch({ control, name: "repository_id" });
   const e = formState.errors;
 
   const onSubmit = async (v: Values) => {
@@ -71,7 +73,7 @@ export function CreateIncidentDialog({ open, onOpenChange }: { open: boolean; on
         </Field>
         <div className="grid gap-4 sm:grid-cols-3">
           <Field label="Severity" htmlFor="inc-sev">
-            <Select id="inc-sev" {...register("severity")}>
+            <Select id="inc-sev" value={severity} onChange={(e) => setValue("severity", e.target.value as Values["severity"], { shouldDirty: true })}>
               <option value="sev1">SEV1, critical outage</option>
               <option value="sev2">SEV2, major impact</option>
               <option value="sev3">SEV3, minor impact</option>
@@ -92,7 +94,7 @@ export function CreateIncidentDialog({ open, onOpenChange }: { open: boolean; on
           <Textarea id="inc-logs" rows={8} className="font-mono text-xs" spellCheck={false} {...register("logs")} />
         </Field>
         <Field label="Related repository" htmlFor="inc-repo" hint={repos.data?.length ? "The investigation agent reads its recent commits." : "Connect GitHub to link a repository."}>
-          <Select id="inc-repo" disabled={!repos.data?.length} {...register("repository_id")}>
+          <Select id="inc-repo" disabled={!repos.data?.length} value={repositoryId ?? ""} onChange={(e) => setValue("repository_id", e.target.value, { shouldDirty: true })}>
             <option value="">None</option>
             {repos.data?.map((r) => <option key={r.id} value={r.id}>{r.full_name}</option>)}
           </Select>

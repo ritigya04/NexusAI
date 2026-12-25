@@ -26,7 +26,8 @@ async def upload_document(request: Request, ctx: MemberCtx, db: DB, background: 
                           file: UploadFile = File(...), title: str | None = Form(None)) -> DocumentOut:
     """Upload a PDF, DOCX, Markdown or TXT file. Processing continues in the background (status: queued)."""
     s = get_settings()
-    rate_limiter.check(f"upload:{ctx.user_id}", s.rate_limit_upload_per_min)
+    rate_limiter.check_all((f"upload:{ctx.user_id}", s.rate_limit_upload_per_min, 60),
+                           (f"upload-org:{ctx.org_id}", s.rate_limit_upload_org_per_min, 60))
     limit = s.max_upload_mb * 1024 * 1024
     data = await file.read(limit + 1)  # read at most limit+1 bytes; never buffer an unbounded body
     doc = knowledge.create_document(db, org_id=ctx.org_id, user_id=ctx.user_id,
@@ -45,6 +46,7 @@ def reindex(request: Request, ctx: AdminCtx, db: DB, background: BackgroundTasks
     Needed when the vector database was recreated (for example a Qdrant Cloud free cluster deleted after
     inactivity) or after switching embedding models. PostgreSQL and object storage are the source of truth.
     """
+    rate_limiter.check(f"reindex-org:{ctx.org_id}", get_settings().rate_limit_reindex_org_per_hour, 3600)
     from app.services.incidents import index_incident
 
     docs = db.scalars(select(Document).where(Document.organization_id == ctx.org_id)).all()
@@ -86,6 +88,9 @@ def list_chunks(document_id: uuid.UUID, ctx: Ctx, db: DB, limit: int = Query(20,
 @router.post("/{document_id}/reprocess", response_model=DocumentOut, status_code=status.HTTP_202_ACCEPTED)
 def reprocess(document_id: uuid.UUID, request: Request, ctx: MemberCtx, db: DB,
               background: BackgroundTasks) -> DocumentOut:
+    s = get_settings()
+    rate_limiter.check_all((f"upload:{ctx.user_id}", s.rate_limit_upload_per_min, 60),
+                           (f"upload-org:{ctx.org_id}", s.rate_limit_upload_org_per_min, 60))
     doc = knowledge.mark_for_reprocess(db, knowledge.get_document(db, ctx.org_id, document_id))
     audit.record(db, "document.reprocess", org_id=ctx.org_id, user_id=ctx.user_id, target_type="document",
                  target_id=doc.id, ip=client_ip(request))

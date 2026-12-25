@@ -72,10 +72,15 @@ export async function request<T>(
     if ((e as Error).name === "AbortError") throw e;
     throw new ApiError(0, "network_error", "Cannot reach the NexusAI server. Check that the backend is running.");
   }
-  if (res.status === 401 && !path.startsWith("/auth/")) {
-    void handleUnauthorized();
+  if (!res.ok) {
+    const err = await parseError(res);
+    // Only an invalid or expired session signs the user out. Other failures (a rejected GitHub token, a
+    // wrong current password) must stay on the page and show their message.
+    if (res.status === 401 && err.code === "unauthenticated" && !path.startsWith("/auth/")) {
+      void handleUnauthorized();
+    }
+    throw err;
   }
-  if (!res.ok) throw await parseError(res);
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }

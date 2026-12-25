@@ -32,7 +32,9 @@ def chat_stream(body: ChatRequest, ctx: Ctx, db: DB) -> StreamingResponse:
 
     `start` -> `sources` -> `token`* -> `done`, or `error` at any point.
     """
-    rate_limiter.check(f"chat:{ctx.user_id}", get_settings().rate_limit_chat_per_min)
+    s = get_settings()
+    rate_limiter.check_all((f"chat:{ctx.user_id}", s.rate_limit_chat_per_min, 60),
+                           (f"chat-org:{ctx.org_id}", s.rate_limit_chat_org_per_min, 60))
     conv, user_msg = chat_service.start_turn(db, ctx.org_id, ctx.user_id, body.conversation_id, body.message)
     stream = chat_service.stream_answer(ctx.org_id, ctx.user_id, conv.id, user_msg.id, body.message,
                                         body.document_ids)

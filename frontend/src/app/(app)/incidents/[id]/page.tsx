@@ -234,7 +234,7 @@ export default function IncidentDetailPage() {
         <TabPanel value="logs"><LogAnalysisView incident={inc} /></TabPanel>
         <TabPanel value="similar">
           {similar.data?.length ? (
-            <ul className="divide-y divide-line rounded-lg border border-line bg-surface">
+            <ul className="divide-y divide-line glass rounded-xl">
               {similar.data.map((s) => (
                 <li key={s.id}>
                   <Link href={`/incidents/${s.id}`} className="block space-y-1 px-4 py-3 hover:bg-surface-2">

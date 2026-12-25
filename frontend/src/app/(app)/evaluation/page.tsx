@@ -134,7 +134,7 @@ function RunDetail({ id }: { id: string }) {
       })()}
       <Panel title="Per question">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] text-[13px]">
+          <table className="rtable w-full text-[13px] sm:min-w-[640px]">
             <thead className="border-b border-line text-left text-xs text-fg-subtle">
               <tr><th className="px-4 py-2 font-normal">Question</th>{names.map((n) => <th key={n} className="px-3 py-2 text-right font-normal">{CONFIG_LABELS[n]} recall</th>)}</tr>
             </thead>
@@ -142,12 +142,12 @@ function RunDetail({ id }: { id: string }) {
               {r.results.map((row, i) => (
                 <tr key={i}>
                   <td className="max-w-80 px-4 py-2">
-                    <p className="truncate" title={row.question}>{row.question}</p>
+                    <p className="sm:truncate" title={row.question}>{row.question}</p>
                     {row.generation?.error && <p className="text-xs text-danger">{row.generation.error}</p>}
                   </td>
                   {names.map((n) => {
                     const v = row.configs[n]?.recall ?? 0;
-                    return <td key={n} className={`px-3 py-2 text-right tabular-nums ${v >= 1 ? "text-success" : v > 0 ? "text-warning" : "text-danger"}`}>{v.toFixed(2)}</td>;
+                    return <td key={n} data-label={`${CONFIG_LABELS[n] ?? n} recall`} className={`px-3 py-2 text-right tabular-nums ${v >= 1 ? "text-success" : v > 0 ? "text-warning" : "text-danger"}`}>{v.toFixed(2)}</td>;
                   })}
                 </tr>
               ))}
@@ -205,13 +205,13 @@ export default function EvaluationPage() {
               <div className="grid gap-6 lg:grid-cols-2">
                 <Panel title="LLM usage by purpose">
                   {m.llm_by_purpose.length ? (
-                    <table className="w-full text-[13px]">
+                    <table className="rtable w-full text-[13px]">
                       <thead className="border-b border-line text-xs text-fg-subtle">
                         <tr><th className="px-4 py-2 text-left font-normal">Purpose</th><th className="px-4 py-2 text-right font-normal">Calls</th><th className="px-4 py-2 text-right font-normal">Tokens</th><th className="px-4 py-2" /></tr>
                       </thead>
                       <tbody className="divide-y divide-line">
                         {m.llm_by_purpose.map((p) => (
-                          <tr key={p.purpose}><td className="px-4 py-2 font-mono text-xs">{p.purpose}</td><td className="px-4 py-2 text-right tabular-nums">{p.calls} calls</td><td className="px-4 py-2 text-right text-fg-muted tabular-nums">{formatNumber(p.tokens)} tokens</td><td className="px-4 py-2 text-right">{p.errors ? <Badge tone="danger">{p.errors} errors</Badge> : null}</td></tr>
+                          <tr key={p.purpose}><td className="px-4 py-2 font-mono text-xs">{p.purpose}</td><td data-label="Calls" className="px-4 py-2 text-right tabular-nums">{p.calls} calls</td><td data-label="Tokens" className="px-4 py-2 text-right text-fg-muted tabular-nums">{formatNumber(p.tokens)} tokens</td>{p.errors ? <td data-label="Errors" className="px-4 py-2 text-right"><Badge tone="danger">{p.errors} errors</Badge></td> : <td className="px-4 py-2" />}</tr>
                         ))}
                       </tbody>
                     </table>
@@ -219,13 +219,13 @@ export default function EvaluationPage() {
                 </Panel>
                 <Panel title="Tool executions">
                   {m.tools.length ? (
-                    <table className="w-full text-[13px]">
+                    <table className="rtable w-full text-[13px]">
                       <thead className="border-b border-line text-xs text-fg-subtle">
                         <tr><th className="px-4 py-2 text-left font-normal">Tool</th><th className="px-4 py-2 text-right font-normal">Succeeded</th><th className="px-4 py-2 text-right font-normal">Failed</th><th className="px-4 py-2 text-right font-normal">Avg latency</th></tr>
                       </thead>
                       <tbody className="divide-y divide-line">
                         {m.tools.map((t) => (
-                          <tr key={t.tool}><td className="px-4 py-2 font-mono text-xs">{t.tool}</td><td className="px-4 py-2 text-right text-success tabular-nums">{t.success}</td><td className="px-4 py-2 text-right text-danger tabular-nums">{t.error}</td><td className="px-4 py-2 text-right text-fg-muted tabular-nums">{formatMs(t.avg_latency_ms)}</td></tr>
+                          <tr key={t.tool}><td className="px-4 py-2 font-mono text-xs">{t.tool}</td><td data-label="Succeeded" className="px-4 py-2 text-right text-success tabular-nums">{t.success}</td><td data-label="Failed" className="px-4 py-2 text-right text-danger tabular-nums">{t.error}</td><td data-label="Avg latency" className="px-4 py-2 text-right text-fg-muted tabular-nums">{formatMs(t.avg_latency_ms)}</td></tr>
                         ))}
                       </tbody>
                     </table>
@@ -251,14 +251,14 @@ export default function EvaluationPage() {
               <ul className="space-y-1">
                 {runs.data?.items.map((r) => (
                   <li key={r.id}>
-                    <button onClick={() => setSelected(r.id)} className={`w-full rounded-md px-3 py-2 text-left ${activeRun === r.id ? "bg-surface-2" : "hover:bg-surface-2"}`}>
+                    <button onClick={() => setSelected(r.id)} className={`w-full rounded-lg border px-3 py-2.5 text-left transition-colors ${activeRun === r.id ? "border-accent/35 bg-accent/10" : "border-transparent hover:bg-surface-2/70"}`}>
                       <p className="truncate text-[13px] font-medium">{r.name}</p>
                       <p className="flex items-center gap-2 text-xs text-fg-subtle"><StatusBadge status={r.status} /> {r.item_count} questions, {timeAgo(r.created_at)}</p>
                     </button>
                   </li>
                 ))}
               </ul>
-              <div>{activeRun && <RunDetail key={activeRun} id={activeRun} />}</div>
+              <div className="min-w-0">{activeRun && <RunDetail key={activeRun} id={activeRun} />}</div>
             </div>
           )}
         </TabPanel>

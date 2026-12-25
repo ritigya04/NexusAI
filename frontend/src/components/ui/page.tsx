@@ -14,36 +14,39 @@ export function PageHeader({
   back?: ReactNode;
 }) {
   return (
-    <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div className="min-w-0 space-y-1">
+    <header className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="min-w-0 space-y-1.5">
         {back}
-        <h1 className="truncate text-xl font-semibold tracking-[-0.01em] text-fg">{title}</h1>
-        {description && <p className="max-w-2xl text-[13px] text-fg-muted">{description}</p>}
+        <h1 className="truncate text-2xl font-semibold tracking-[-0.02em] text-fg sm:text-[28px]">{title}</h1>
+        {description && <p className="max-w-2xl text-sm leading-relaxed text-fg-muted">{description}</p>}
       </div>
       {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
     </header>
   );
 }
 
-/** A bordered panel. Used for grouped content, not as a decoration around every element. */
+/** A glass panel. Used for grouped content, not as a decoration around every element. */
 export function Panel({
   title,
   actions,
   children,
   className,
   bodyClassName,
+  glow,
 }: {
   title?: ReactNode;
   actions?: ReactNode;
   children: ReactNode;
   className?: string;
   bodyClassName?: string;
+  /** Adds the luminous top-edge highlight; reserve it for the primary panel on a page. */
+  glow?: boolean;
 }) {
   return (
-    <section className={cn("rounded-lg border border-line bg-surface", className)}>
+    <section className={cn("glass min-w-0 rounded-xl", glow && "edge-glow", className)}>
       {(title || actions) && (
-        <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-2.5">
-          <h2 className="text-[13px] font-semibold text-fg">{title}</h2>
+        <div className="flex min-h-12 items-center justify-between gap-3 border-b border-line px-5 py-3">
+          <h2 className="text-sm font-semibold text-fg">{title}</h2>
           {actions}
         </div>
       )}
@@ -66,5 +69,5 @@ export function KeyValue({ items }: { items: { label: string; value: ReactNode }
 }
 
 export function PageContainer({ children, wide }: { children: ReactNode; wide?: boolean }) {
-  return <div className={cn("mx-auto w-full px-4 py-6 sm:px-8 sm:py-8", wide ? "max-w-7xl" : "max-w-6xl")}>{children}</div>;
+  return <div className={cn("mx-auto w-full px-4 py-6 sm:px-8 sm:py-10", wide ? "max-w-7xl" : "max-w-6xl")}>{children}</div>;
 }

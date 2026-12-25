@@ -1,6 +1,6 @@
 "use client";
 
-import { BookText, FileCode2, FileText, MoreHorizontal, RefreshCw, Trash2 } from "lucide-react";
+import { BookText, FileCode2, FileText, MoreHorizontal, RefreshCw, Search, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -85,23 +85,35 @@ export default function KnowledgePage() {
       <PageHeader
         title="Knowledge Base"
         description="Documents the assistant and the investigation agent can cite. Each file is split into passages, embedded and indexed for hybrid search."
-        actions={can("admin") && <Button onClick={() => setReindexing(true)}><RefreshCw className="h-3.5 w-3.5" /> Rebuild index</Button>}
+        actions={can("admin") && <Button onClick={() => setReindexing(true)}><RefreshCw className="h-4 w-4" /> Rebuild index</Button>}
       />
-      <Tabs value={tab} onValueChange={setTab} tabs={[{ value: "documents", label: `Documents${docs.data ? ` (${total})` : ""}` }, { value: "search", label: "Retrieval test" }]}>
+      <Tabs value={tab} onValueChange={setTab} tabs={[
+        { value: "documents", label: <span className="inline-flex items-center gap-2">Documents{docs.data && <span className="rounded-full bg-accent/15 px-1.5 text-[11px] font-medium text-accent tabular-nums">{total}</span>}</span> },
+        { value: "search", label: "Retrieval test" },
+      ]}>
         <TabPanel value="documents" className="space-y-4">
           <UploadZone disabled={!canWrite} onUploaded={() => { setOffset(0); void docs.reload(); }} />
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <Input value={q} onChange={(e) => { setQ(e.target.value); setOffset(0); }} placeholder="Filter by title or filename" aria-label="Filter documents" className="sm:max-w-xs" />
-            <Select value={status} onChange={(e) => { setStatus(e.target.value); setOffset(0); }} aria-label="Status" className="sm:w-40">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="relative sm:w-80">
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-fg-subtle" aria-hidden />
+              <Input value={q} onChange={(e) => { setQ(e.target.value); setOffset(0); }} placeholder="Filter by title or filename" aria-label="Filter documents" className="pl-9" />
+            </div>
+            <Select value={status} onChange={(e) => { setStatus(e.target.value); setOffset(0); }} aria-label="Status" className="sm:w-44">
               <option value="">All statuses</option>
               <option value="ready">Ready</option>
               <option value="processing">Processing</option>
               <option value="queued">Queued</option>
               <option value="failed">Failed</option>
             </Select>
+            {docs.data && total > 0 && (
+              <span className="w-fit rounded-full border border-line px-3 py-1 text-xs text-fg-muted tabular-nums sm:ml-auto">
+                {total} {total === 1 ? "file" : "files"}
+                {total <= PAGE_SIZE && `, ${items.reduce((n, d) => n + d.chunk_count, 0)} chunks indexed`}
+              </span>
+            )}
           </div>
           {docs.error && <ErrorState error={docs.error} onRetry={docs.reload} />}
-          <div className="overflow-hidden rounded-lg border border-line bg-surface">
+          <div className="glass overflow-x-auto rounded-xl">
             {docs.loading && !docs.data ? (
               <SkeletonRows />
             ) : items.length === 0 ? (
@@ -110,32 +122,39 @@ export default function KnowledgePage() {
               </EmptyState>
             ) : (
               <table className="w-full text-[13px]">
-                <thead className="border-b border-line text-left text-xs text-fg-subtle">
+                <thead className="border-b border-line bg-surface-2/40 text-left text-xs text-fg-subtle">
                   <tr>
-                    <th className="px-4 py-2 font-normal">Title</th>
-                    <th className="hidden px-4 py-2 font-normal md:table-cell">Status</th>
-                    <th className="hidden px-4 py-2 text-right font-normal sm:table-cell">Chunks</th>
-                    <th className="hidden px-4 py-2 text-right font-normal lg:table-cell">Size</th>
-                    <th className="hidden px-4 py-2 font-normal lg:table-cell">Added</th>
-                    <th className="w-10" />
+                    <th className="px-5 py-3 font-medium">Title</th>
+                    <th className="hidden px-4 py-3 font-medium md:table-cell">Status</th>
+                    <th className="hidden px-4 py-3 text-right font-medium sm:table-cell">Chunks</th>
+                    <th className="hidden px-4 py-3 text-right font-medium lg:table-cell">Size</th>
+                    <th className="hidden px-4 py-3 font-medium lg:table-cell">Added</th>
+                    <th className="w-12"><span className="sr-only">Actions</span></th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
                   {items.map((d) => (
-                    <tr key={d.id} className="hover:bg-surface-2">
-                      <td className="max-w-0 px-4 py-2.5">
-                        <Link href={`/knowledge/${d.id}`} className="flex items-center gap-2.5">
-                          {d.source_type === "github" ? <FileCode2 className="h-4 w-4 shrink-0 text-code" /> : <FileText className="h-4 w-4 shrink-0 text-docs" />}
-                          <span className="truncate font-medium">{d.title}</span>
-                          <span className="hidden shrink-0 text-xs text-fg-subtle uppercase sm:inline">{d.content_type}</span>
+                    <tr key={d.id} className="transition-colors hover:bg-accent/5">
+                      <td className="max-w-0 px-5 py-3">
+                        <Link href={`/knowledge/${d.id}`} className="flex min-h-8 items-center gap-3 hover:text-accent">
+                          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-line bg-surface-2/60">
+                            {d.source_type === "github" ? <FileCode2 className="h-4 w-4 text-code" /> : <FileText className="h-4 w-4 text-docs" />}
+                          </span>
+                          <span className="min-w-0">
+                            <span className="block truncate font-medium">{d.title}</span>
+                            <span className="flex items-center gap-2 text-xs text-fg-subtle">
+                              <span className="uppercase">{d.content_type}</span>
+                              <span className="md:hidden"><StatusBadge status={d.status} /></span>
+                            </span>
+                          </span>
                         </Link>
-                        {d.status === "failed" && <p className="mt-0.5 truncate pl-6.5 text-xs text-danger">{d.error_message}</p>}
+                        {d.status === "failed" && <p className="mt-1 truncate pl-11 text-xs text-danger">{d.error_message}</p>}
                       </td>
-                      <td className="hidden px-4 py-2.5 md:table-cell"><StatusBadge status={d.status} /></td>
-                      <td className="hidden px-4 py-2.5 text-right tabular-nums sm:table-cell">{d.chunk_count}</td>
-                      <td className="hidden px-4 py-2.5 text-right text-fg-muted tabular-nums lg:table-cell">{formatBytes(d.size_bytes)}</td>
-                      <td className="hidden px-4 py-2.5 text-fg-muted lg:table-cell">{timeAgo(d.created_at)}</td>
-                      <td className="px-2 py-2.5 text-right">
+                      <td className="hidden px-4 py-3 md:table-cell"><StatusBadge status={d.status} /></td>
+                      <td className="hidden px-4 py-3 text-right tabular-nums sm:table-cell">{d.chunk_count}</td>
+                      <td className="hidden px-4 py-3 text-right text-fg-muted tabular-nums lg:table-cell">{formatBytes(d.size_bytes)}</td>
+                      <td className="hidden px-4 py-3 text-fg-muted lg:table-cell">{timeAgo(d.created_at)}</td>
+                      <td className="px-2 py-3 text-right">
                         {canWrite && (
                           <Menu trigger={<Button variant="ghost" size="icon" aria-label={`Actions for ${d.title}`}><MoreHorizontal className="h-4 w-4" /></Button>}>
                             <MenuItem onSelect={() => void reprocess(d)}><RefreshCw className="h-3.5 w-3.5" /> Reprocess</MenuItem>

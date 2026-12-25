@@ -1,12 +1,13 @@
 "use client";
 
-import { ArrowUp, Check, Copy, Square, ThumbsDown, ThumbsUp } from "lucide-react";
+import { ArrowUp, Check, Copy, History, LifeBuoy, PanelRight, RotateCcw, Square, ThumbsDown, ThumbsUp, Zap } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 
 import { Answer } from "@/components/assistant/answer";
 import { ConversationList } from "@/components/assistant/conversation-list";
+import { Drawer } from "@/components/ui/drawer";
 import { ErrorState, Notice, Skeleton } from "@/components/ui/feedback";
 import { useToast } from "@/components/ui/toast";
 import { api, errorMessage, parseError, readSse } from "@/lib/api";
@@ -31,10 +32,12 @@ interface UiMessage {
 }
 
 const SUGGESTIONS = [
-  "How do we roll back a failed deployment?",
-  "What does a connection pool exhausted error mean for checkout?",
-  "Which error codes are safe to retry?",
+  { text: "How do we roll back a failed deployment?", tag: "Deployments", icon: RotateCcw },
+  { text: "What does a connection pool exhausted error mean for checkout?", tag: "Database", icon: Zap },
+  { text: "Which error codes are safe to retry?", tag: "Error handling", icon: LifeBuoy },
 ];
+
+const WIDE = "(min-width: 1280px)";
 
 function fromApi(m: ChatMessage, question?: string): UiMessage {
   return {
@@ -51,29 +54,30 @@ function fromApi(m: ChatMessage, question?: string): UiMessage {
   };
 }
 
-function SourceList({ sources, cited, highlight }: { sources: Source[]; cited: Set<string>; highlight: string | null }) {
+function SourceList({ sources, cited, highlight, idPrefix = "" }: { sources: Source[]; cited: Set<string>; highlight: string | null; idPrefix?: string }) {
   return (
-    <ol className="space-y-2">
+    <ol className="space-y-2.5">
       {sources.map((s) => (
         <li
           key={s.id}
-          id={`source-${s.id}`}
+          id={`${idPrefix}source-${s.id}`}
           className={cn(
-            "rounded-md border px-3 py-2 transition-colors",
-            highlight === s.id ? "border-docs bg-docs/5" : "border-line",
-            !cited.has(s.id) && "opacity-70",
+            "rounded-xl border bg-surface-2/50 px-3.5 py-3 shadow-edge transition-[border-color,box-shadow,opacity]",
+            highlight === s.id ? "border-docs/70 shadow-[0_0_0_1px_var(--docs),0_0_24px_-8px_var(--docs)]" : "border-line",
+            !cited.has(s.id) && highlight !== s.id && "opacity-75",
           )}
         >
-          <div className="flex items-center gap-2 text-xs">
-            <span className="font-mono text-docs">{s.id}</span>
-            <Link href={`/knowledge/${s.document_id}`} className="min-w-0 flex-1 truncate font-medium text-fg hover:underline">
+          <div className="flex items-start gap-2">
+            <Link href={`/knowledge/${s.document_id}`} className="min-w-0 flex-1 text-[13px] leading-snug font-medium text-fg hover:text-accent">
               {s.title}
             </Link>
+            <span className="inline-flex h-5 shrink-0 items-center rounded-md border border-docs/40 bg-docs/10 px-1.5 font-mono text-[11px] text-docs">{s.id}</span>
           </div>
-          <p className="mt-0.5 text-[11px] text-fg-subtle">
-            {[s.page && `page ${s.page}`, s.section, cited.has(s.id) ? "cited" : "retrieved, not cited"].filter(Boolean).join(", ")}
+          <p className="mt-1 text-[11px] text-fg-subtle">
+            {[s.page && `page ${s.page}`, s.section].filter(Boolean).join(", ")}
+            <span className={cn("ml-1.5", cited.has(s.id) ? "text-success" : "")}>{cited.has(s.id) ? "cited" : "retrieved, not cited"}</span>
           </p>
-          <p className="mt-1.5 line-clamp-4 text-xs text-fg-muted">{s.snippet}</p>
+          <p className="mt-2 line-clamp-4 text-xs leading-relaxed text-fg-muted">{s.snippet}</p>
         </li>
       ))}
     </ol>
@@ -110,15 +114,15 @@ function AssistantMessage({ m, onCite, onFeedback }: { m: UiMessage; onCite: (ms
                 setCopied(true);
                 setTimeout(() => setCopied(false), 1500);
               }}
-              className="rounded p-1 hover:bg-surface-2 hover:text-fg"
+              className="grid h-9 w-9 place-items-center rounded-md hover:bg-surface-2 hover:text-fg sm:h-7 sm:w-7"
               aria-label="Copy answer"
             >
               {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
             </button>
-            <button onClick={() => onFeedback(m, 1)} className={cn("rounded p-1 hover:bg-surface-2 hover:text-fg", m.feedback === 1 && "text-success")} aria-label="Helpful" aria-pressed={m.feedback === 1}>
+            <button onClick={() => onFeedback(m, 1)} className={cn("grid h-9 w-9 place-items-center rounded-md hover:bg-surface-2 hover:text-fg sm:h-7 sm:w-7", m.feedback === 1 && "text-success")} aria-label="Helpful" aria-pressed={m.feedback === 1}>
               <ThumbsUp className="h-3.5 w-3.5" />
             </button>
-            <button onClick={() => onFeedback(m, -1)} className={cn("rounded p-1 hover:bg-surface-2 hover:text-fg", m.feedback === -1 && "text-danger")} aria-label="Not helpful" aria-pressed={m.feedback === -1}>
+            <button onClick={() => onFeedback(m, -1)} className={cn("grid h-9 w-9 place-items-center rounded-md hover:bg-surface-2 hover:text-fg sm:h-7 sm:w-7", m.feedback === -1 && "text-danger")} aria-label="Not helpful" aria-pressed={m.feedback === -1}>
               <ThumbsDown className="h-3.5 w-3.5" />
             </button>
           </span>
@@ -137,6 +141,8 @@ export function ChatWorkspace({ initialId }: { initialId: string | null }) {
   const [loadingConv, setLoadingConv] = useState(Boolean(initialId));
   const [loadError, setLoadError] = useState<Error | null>(null);
   const [focus, setFocus] = useState<{ msgId: string; sourceId: string | null } | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [sourcesOpen, setSourcesOpen] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const conversations = useApi<Page<Conversation>>("/conversations", { limit: 50 });
@@ -257,57 +263,97 @@ export function ChatWorkspace({ initialId }: { initialId: string | null }) {
   const cited = new Set(focused?.citations.map((c) => c.id) ?? []);
 
   useEffect(() => {
-    if (focus?.sourceId) document.getElementById(`source-${focus.sourceId}`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  }, [focus]);
+    if (!focus?.sourceId) return;
+    // The drawer renders after it opens, so wait a frame before scrolling to the cited passage.
+    const id = window.requestAnimationFrame(() =>
+      document.getElementById(`${sourcesOpen ? "drawer-" : ""}source-${focus.sourceId}`)?.scrollIntoView({ block: "nearest", behavior: "smooth" }),
+    );
+    return () => window.cancelAnimationFrame(id);
+  }, [focus, sourcesOpen]);
+
+  // On narrow screens the sources column is hidden, so a citation opens the sources drawer instead.
+  const cite = (msgId: string, sourceId: string) => {
+    setFocus({ msgId, sourceId });
+    if (!window.matchMedia(WIDE).matches) setSourcesOpen(true);
+  };
+
+  const conversationList = (onPick?: () => void) => (
+    <ConversationList
+      conversations={conversations.data}
+      loading={conversations.loading}
+      activeId={conversationId}
+      onNew={() => {
+        newConversation();
+        onPick?.();
+      }}
+      onChanged={() => void conversations.reload()}
+      onDeleted={(id) => {
+        void conversations.reload();
+        if (id === conversationId) newConversation();
+      }}
+    />
+  );
+
+  const sourcesPanel = (prefix: string) =>
+    focused?.sources.length ? (
+      <SourceList sources={focused.sources} cited={cited} highlight={focus?.sourceId ?? null} idPrefix={prefix} />
+    ) : (
+      <Notice>Passages retrieved for an answer are listed here. Select a citation chip to jump to its source.</Notice>
+    );
 
   return (
-    <div className="flex h-full">
-      <aside className="hidden w-64 shrink-0 border-r border-line md:block">
-        <ConversationList
-          conversations={conversations.data}
-          loading={conversations.loading}
-          activeId={conversationId}
-          onNew={newConversation}
-          onChanged={() => void conversations.reload()}
-          onDeleted={(id) => {
-            void conversations.reload();
-            if (id === conversationId) newConversation();
-          }}
-        />
+    <div className="flex h-full gap-3 p-0 md:p-3">
+      <aside className="glass hidden w-64 shrink-0 overflow-hidden rounded-2xl md:block lg:w-60" aria-label="Conversations">
+        {conversationList()}
       </aside>
+      <Drawer open={historyOpen} onOpenChange={setHistoryOpen} title="Conversations">
+        {conversationList(() => setHistoryOpen(false))}
+      </Drawer>
       <section className="flex min-w-0 flex-1 flex-col">
+        <div className="flex items-center gap-2 px-3 pt-2 xl:hidden">
+          <button onClick={() => setHistoryOpen(true)} className="inline-flex h-11 items-center gap-2 rounded-md px-3 text-[13px] text-fg-muted hover:bg-surface-2 hover:text-fg md:hidden">
+            <History className="h-4 w-4" aria-hidden /> History
+          </button>
+          <button onClick={() => setSourcesOpen(true)} className="ml-auto inline-flex h-11 items-center gap-2 rounded-md px-3 text-[13px] text-fg-muted hover:bg-surface-2 hover:text-fg">
+            <PanelRight className="h-4 w-4" aria-hidden /> Sources
+            {focused?.sources.length ? <span className="rounded-full bg-accent/15 px-1.5 text-[11px] text-accent tabular-nums">{focused.sources.length}</span> : null}
+          </button>
+        </div>
         <div className="flex-1 overflow-y-auto">
-          <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
+          <div className="mx-auto max-w-3xl px-4 py-6 sm:px-6 sm:py-8">
             {loadError && <ErrorState error={loadError} />}
             {loadingConv ? (
               <div className="space-y-4"><Skeleton className="ml-auto h-10 w-2/3" /><Skeleton className="h-28 w-full" /></div>
             ) : messages.length === 0 ? (
-              <div className="space-y-6 pt-[8vh]">
-                <div className="space-y-2">
-                  <h1 className="text-2xl font-semibold tracking-[-0.015em]">Ask your knowledge base</h1>
-                  <p className="max-w-xl text-[13px] text-fg-muted">
+              <div className="space-y-8 pt-[6vh] text-center sm:pt-[10vh]">
+                <div className="space-y-3">
+                  <h1 className="text-gradient text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">Ask your knowledge base</h1>
+                  <p className="mx-auto max-w-xl text-sm leading-relaxed text-fg-muted">
                     Answers are generated only from your organization&apos;s documents and cite the passages they use. If the documents
                     don&apos;t cover a question, the assistant says so.
                   </p>
                 </div>
-                <div className="flex flex-col items-start gap-2">
-                  {SUGGESTIONS.map((s) => (
-                    <button key={s} onClick={() => void send(s)} className="rounded-md border border-line px-3 py-1.5 text-left text-[13px] text-fg-muted hover:border-line-strong hover:text-fg">
-                      {s}
+                <div className="mx-auto flex max-w-2xl flex-col gap-2.5 text-left">
+                  {SUGGESTIONS.map(({ text, tag, icon: Icon }) => (
+                    <button key={text} onClick={() => void send(text)}
+                      className="glass group flex min-h-14 items-center gap-3 rounded-xl px-4 py-3 text-[14px] text-fg transition-[border-color,box-shadow] hover:border-accent/50 hover:shadow-[0_0_0_1px_var(--accent-soft),0_0_24px_-10px_var(--accent)]">
+                      <Icon className="h-4 w-4 shrink-0 text-accent" aria-hidden />
+                      <span className="flex-1">{text}</span>
+                      <span className="hidden rounded-full border border-line px-2.5 py-0.5 text-xs text-fg-muted sm:inline">{tag}</span>
                     </button>
                   ))}
                 </div>
               </div>
             ) : (
-              <ol className="space-y-6">
+              <ol className="space-y-7">
                 <AnimatePresence initial={false}>
                   {messages.map((m) => (
                     <motion.li key={m.key ?? m.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.18 }}>
                       {m.role === "user" ? (
-                        <div className="ml-auto w-fit max-w-[85%] rounded-lg bg-surface-2 px-3.5 py-2 text-[14px] whitespace-pre-wrap">{m.content}</div>
+                        <div className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md border border-accent/25 bg-accent/10 px-4 py-2.5 text-[14px] whitespace-pre-wrap shadow-edge">{m.content}</div>
                       ) : (
-                        <div onFocusCapture={() => setFocus({ msgId: m.id, sourceId: null })}>
-                          <AssistantMessage m={m} onCite={(msgId, sourceId) => setFocus({ msgId, sourceId })} onFeedback={(x, r) => void feedback(x, r)} />
+                        <div onFocusCapture={() => setFocus((f) => (f?.msgId === m.id ? f : { msgId: m.id, sourceId: null }))}>
+                          <AssistantMessage m={m} onCite={cite} onFeedback={(x, r) => void feedback(x, r)} />
                         </div>
                       )}
                     </motion.li>
@@ -318,46 +364,53 @@ export function ChatWorkspace({ initialId }: { initialId: string | null }) {
             <div ref={bottomRef} />
           </div>
         </div>
-        <div className="border-t border-line bg-bg px-4 py-3 sm:px-6">
+        <div className="px-3 pt-2 pb-3 sm:px-6 sm:pb-4">
           <form
             onSubmit={(e) => {
               e.preventDefault();
               void send(input);
             }}
-            className="mx-auto flex max-w-3xl items-end gap-2 rounded-lg border border-line bg-surface p-2 focus-within:border-accent"
+            className="group/prompt mx-auto max-w-3xl rounded-2xl bg-line p-px transition-[background] focus-within:bg-[linear-gradient(90deg,var(--accent),var(--ai))]"
           >
-            <label htmlFor="chat-input" className="sr-only">Message</label>
-            <textarea
-              id="chat-input"
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={onKey}
-              rows={1}
-              maxLength={4000}
-              placeholder={messages.length ? "Ask a follow-up" : "Ask about your documentation"}
-              className="max-h-40 min-h-8 flex-1 resize-none bg-transparent px-1.5 py-1.5 text-[14px] outline-none placeholder:text-fg-subtle"
-            />
-            {streaming ? (
-              <button type="button" onClick={() => abortRef.current?.abort()} className="flex h-8 w-8 items-center justify-center rounded-md border border-line hover:bg-surface-2" aria-label="Stop generating">
-                <Square className="h-3.5 w-3.5" />
-              </button>
-            ) : (
-              <button type="submit" disabled={!input.trim()} className="flex h-8 w-8 items-center justify-center rounded-md bg-accent text-accent-fg disabled:opacity-40" aria-label="Send">
-                <ArrowUp className="h-4 w-4" />
-              </button>
-            )}
+            <div className="flex items-end gap-2 rounded-[15px] bg-surface p-2 shadow-[var(--edge),0_12px_40px_-16px_rgb(0_0_0/0.5)]">
+              <label htmlFor="chat-input" className="sr-only">Message</label>
+              <textarea
+                id="chat-input"
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={onKey}
+                rows={1}
+                maxLength={4000}
+                placeholder={messages.length ? "Ask a follow-up" : "Ask about your documentation"}
+                className="max-h-40 min-h-10 flex-1 resize-none bg-transparent px-2 py-2.5 text-[15px] outline-none placeholder:text-fg-subtle sm:text-[14px]"
+              />
+              {streaming ? (
+                <button type="button" onClick={() => abortRef.current?.abort()} className="grid h-11 w-11 place-items-center rounded-xl border border-line hover:bg-surface-2 sm:h-10 sm:w-10" aria-label="Stop generating">
+                  <Square className="h-3.5 w-3.5" />
+                </button>
+              ) : (
+                <button type="submit" disabled={!input.trim()}
+                  className="grid h-11 w-11 place-items-center rounded-xl bg-accent text-accent-fg shadow-[0_0_20px_-6px_var(--accent)] transition-[box-shadow,opacity] hover:shadow-glow disabled:opacity-40 disabled:shadow-none sm:h-10 sm:w-10" aria-label="Send">
+                  <ArrowUp className="h-4 w-4" />
+                </button>
+              )}
+            </div>
           </form>
-          <p className="mx-auto mt-1.5 max-w-3xl text-[11px] text-fg-subtle">Enter to send, Shift+Enter for a new line.</p>
+          <p className="mx-auto mt-2 hidden max-w-3xl text-[11px] text-fg-subtle sm:block">Enter to send, Shift+Enter for a new line.</p>
         </div>
       </section>
-      <aside className="hidden w-80 shrink-0 overflow-y-auto border-l border-line p-4 xl:block" aria-label="Sources">
-        <h2 className="mb-3 text-[13px] font-semibold">Sources</h2>
-        {focused?.sources.length ? (
-          <SourceList sources={focused.sources} cited={cited} highlight={focus?.sourceId ?? null} />
-        ) : (
-          <Notice>Passages retrieved for an answer are listed here. Select a citation chip to jump to its source.</Notice>
-        )}
+      <aside className="glass hidden w-80 shrink-0 overflow-y-auto rounded-2xl p-4 xl:block" aria-label="Sources">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold">Sources</h2>
+          {focused?.sources.length ? (
+            <span className="rounded-full border border-line px-2 py-0.5 text-[11px] text-fg-muted tabular-nums">{cited.size} of {focused.sources.length} cited</span>
+          ) : null}
+        </div>
+        {sourcesPanel("")}
       </aside>
+      <Drawer open={sourcesOpen} onOpenChange={setSourcesOpen} title="Sources" side="right">
+        <div className="p-4">{sourcesPanel("drawer-")}</div>
+      </Drawer>
     </div>
   );
 }

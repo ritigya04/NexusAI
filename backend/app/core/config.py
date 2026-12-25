@@ -93,10 +93,26 @@ class Settings(BaseSettings):
     # --- GitHub ---
     github_api_url: str = "https://api.github.com"
 
-    # --- Rate limits (requests per minute) ---
+    # --- Rate limits ---
+    # Per minute unless the name says otherwise. "_org_" limits apply to a whole organization, so one tenant
+    # cannot exhaust the LLM budget or the server; the others apply per user or per IP. 0 disables a limit.
     rate_limit_login_per_min: int = 10
     rate_limit_chat_per_min: int = 30
+    rate_limit_chat_org_per_min: int = 120
     rate_limit_upload_per_min: int = 20
+    rate_limit_upload_org_per_min: int = 60
+    rate_limit_search_per_min: int = 60
+    rate_limit_investigate_per_min: int = 6
+    rate_limit_investigate_org_per_hour: int = 60
+    rate_limit_eval_org_per_hour: int = 10
+    rate_limit_github_per_min: int = 20
+    rate_limit_reindex_org_per_hour: int = 3
+    # Every /api request, per client IP: a ceiling against floods, far above normal use.
+    rate_limit_global_per_min: int = 600
+
+    # --- Request size limits ---
+    # JSON bodies (incident logs are the largest, capped at 200k characters by validation).
+    max_json_body_kb: int = 1024
 
     @field_validator("cors_origins", mode="before")
     @classmethod
