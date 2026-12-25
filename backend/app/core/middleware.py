@@ -15,20 +15,12 @@ from app.core.rate_limit import rate_limiter
 
 
 def _peer_ip(scope: Scope) -> str:
-    """Same rules as deps._client_ip, from the raw ASGI scope."""
-    from app.api.deps import _is_private
+    """Same rules as deps.client_ip (including our Worker's signed client-IP header), from the ASGI scope."""
+    from starlette.requests import Request
 
-    client = scope.get("client")
-    peer = client[0] if client else "unknown"
-    headers = dict(scope.get("headers") or [])
-    forwarded = headers.get(b"x-forwarded-for", b"").decode("latin-1")
-    if not forwarded or not _is_private(peer):
-        return peer
-    hops = [h.strip() for h in forwarded.split(",") if h.strip()]
-    for hop in reversed(hops):
-        if not _is_private(hop):
-            return hop
-    return hops[0] if hops else peer
+    from app.api.deps import client_ip
+
+    return client_ip(Request(scope))
 
 
 async def _reject(send: Send, status: int, code: str, message: str, headers: dict[str, str] | None = None) -> None:

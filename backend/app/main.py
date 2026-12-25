@@ -10,6 +10,7 @@ from sqlalchemy import text
 
 from app.api.routes import (
     agents,
+    analytics,
     auth,
     chat,
     documents,
@@ -67,7 +68,7 @@ def create_app() -> FastAPI:
 
     api = APIRouter(prefix=settings.api_prefix)
     for module in (auth, users, organizations, tokens, documents, search, chat, incidents, github, agents,
-                   evaluations):
+                   evaluations, analytics):
         api.include_router(module.router)
     app.include_router(api)
 

@@ -1,41 +1,66 @@
-# Render Blueprint for the backend (and optionally the MCP server).
-# Render > New > Blueprint > select this repository and this file path. Secrets marked sync: false are
-# entered in the Render dashboard, never committed. PostgreSQL is Neon and vectors are Qdrant Cloud, because
-# free Render PostgreSQL databases expire after 30 days.
+# Render Blueprint for the backend on Render's FREE plan (no card needed).
+# Render > New > Blueprint > this repository > blueprint path infrastructure/render.yaml.
+# Values marked `sync: false` are typed into the Render dashboard; they are never committed.
+#
+# Free-plan choices made here (see docs/DEPLOYMENT_GUIDE.md):
+# - 512 MB RAM: embeddings come from Gemini's API instead of a local model, the reranker is off, and the image
+#   is built without fastembed/ONNX Runtime (LOCAL_MODELS=false, passed to Docker as a build argument).
+# - The disk is wiped on every restart and R2 needs a card: uploaded originals are kept in PostgreSQL.
+# - The instance sleeps after 15 idle minutes: the Cloudflare Worker's cron pings /health every 10 minutes.
+# - Render blocks SMTP ports on free services: email goes through Brevo's HTTPS API.
 services:
   - type: web
     name: nexusai-backend
     runtime: docker
     rootDir: backend
     dockerfilePath: ./Dockerfile
-    plan: starter            # free works for demos but sleeps after 15 min idle and has 512 MB RAM
+    plan: free
+    region: singapore
     healthCheckPath: /health
     envVars:
       - key: ENVIRONMENT
         value: production
       - key: COOKIE_SECURE
         value: "true"
+      - key: LOCAL_MODELS            # Docker build argument: leave out local model libraries
+        value: "false"
+      - key: FRONTEND_ORIGIN         # your Worker URL, used in reset-password links
+        value: https://nexusai.ritigya04.workers.dev
       - key: CORS_ORIGINS
-        value: https://your-frontend.vercel.app
-      - key: DATABASE_URL       # Neon: postgresql+psycopg://user:pass@host/db?sslmode=require
+        value: https://nexusai.ritigya04.workers.dev
+      - key: OWNER_EMAILS            # who can open /owner/insights (comma-separated)
         sync: false
-      - key: QDRANT_URL         # Qdrant Cloud cluster URL
-        sync: false
-      - key: QDRANT_API_KEY
-        sync: false
-      - key: GEMINI_API_KEY
+      - key: PROXY_SHARED_SECRET     # the same value as the Worker secret of the same name
         sync: false
       - key: JWT_SECRET
         generateValue: true
-      - key: ENCRYPTION_KEY     # Fernet key; generate locally, keep a copy, never rotate without re-connecting GitHub
+      - key: ENCRYPTION_KEY          # Fernet key; generate locally and keep a copy
         sync: false
+      - key: DATABASE_URL            # Neon: postgresql+psycopg://user:pass@host/db?sslmode=require
+        sync: false
+      - key: QDRANT_URL
+        sync: false
+      - key: QDRANT_API_KEY
+        sync: false
+      - key: QDRANT_COLLECTION       # a new name, because Gemini vectors have a different size
+        value: nexus_chunks_gemini768
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: EMBEDDING_PROVIDER
+        value: gemini
+      - key: EMBEDDING_DIM
+        value: "768"
+      - key: RERANKER
+        value: none
       - key: STORAGE_BACKEND
-        value: s3
-      - key: S3_ENDPOINT_URL    # https://<account-id>.r2.cloudflarestorage.com
+        value: database
+      - key: MAX_UPLOAD_MB           # files are stored in Neon's 1 GB, so keep uploads small
+        value: "8"
+      - key: EMAIL_PROVIDER
+        value: brevo
+      - key: BREVO_API_KEY
         sync: false
-      - key: S3_BUCKET
+      - key: EMAIL_FROM_ADDRESS      # the sender you verified in Brevo (your Gmail works)
         sync: false
-      - key: S3_ACCESS_KEY_ID
-        sync: false
-      - key: S3_SECRET_ACCESS_KEY
-        sync: false
+      - key: EMAIL_FROM_NAME
+        value: NexusAI

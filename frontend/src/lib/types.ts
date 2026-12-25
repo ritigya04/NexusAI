@@ -29,6 +29,7 @@ export interface Session {
   organization: Organization | null;
   role: Role | null;
   memberships: { organization: Organization; role: Role }[];
+  is_owner?: boolean;
 }
 
 export type DocumentStatus = "queued" | "processing" | "ready" | "failed";

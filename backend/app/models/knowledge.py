@@ -9,6 +9,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
@@ -16,7 +17,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.db.base import Base, IdMixin, JSONType, TimestampMixin
+from app.db.base import Base, IdMixin, JSONType, TimestampMixin, utcnow
 
 DOCUMENT_STATUSES = ("queued", "processing", "ready", "failed")
 SOURCE_TYPES = ("upload", "github")
@@ -78,3 +79,19 @@ class DocumentChunk(IdMixin, TimestampMixin, Base):
     token_estimate: Mapped[int] = mapped_column(Integer, default=0)
 
     document: Mapped[Document] = relationship(back_populates="chunks")
+
+
+class StoredFile(Base):
+    """Original uploaded files when STORAGE_BACKEND=database.
+
+    For free hosting without object storage (Render's disk is wiped on every restart, and Cloudflare R2 asks
+    for a payment method). Files count against the database's storage, so keep MAX_UPLOAD_MB small.
+    """
+
+    __tablename__ = "stored_files"
+
+    key: Mapped[str] = mapped_column(String(300), primary_key=True)
+    content_type: Mapped[str] = mapped_column(String(100))
+    size: Mapped[int] = mapped_column(Integer)
+    data: Mapped[bytes] = mapped_column(LargeBinary)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

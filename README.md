@@ -20,6 +20,8 @@ Every answer shows where it came from. When the evidence is not there, NexusAI s
 | GitHub intelligence | Encrypted fine-grained token, repositories, file browser, commits with diffs, issues, code search, LLM repository analysis, docs import into the knowledge base. |
 | MCP server | 8 tools, 2 resources, 2 prompts over STDIO and Streamable HTTP, scoped API tokens, two-step confirmation for issue creation. |
 | Evaluation & monitoring | Golden-dataset runs comparing dense / BM25 / hybrid / hybrid+rerank (precision@k, recall@k, MRR, hit rate) and optional LLM-judged faithfulness, relevance and citation correctness. Latency, tokens, estimated cost, tool executions, feedback. |
+| Sign-in and recovery | Password sign-in, one-time 6-digit codes by email (passwordless), and password reset links. Codes and links are stored only as hashes, expire, work once and are rate-limited; a reset signs the account out on every device. |
+| Owner analytics | An Insights page only the platform owner can open: unique, new and returning visitors, visits, devices, operating systems (iPhone, iPad, Android, Windows, Mac...), browsers, countries, referrers, top pages, sign-up funnel, product use and health. Cookie-free; no raw IP is stored. See [docs/ANALYTICS.md](docs/ANALYTICS.md). |
 | Security | Argon2id passwords, httpOnly SameSite session cookie, RBAC (owner/admin/member/viewer), tenant isolation on every SQL and vector query, prompt-injection-aware prompts, per-user and per-organization rate limits with `Retry-After`, request size limits, spoof-resistant client IPs, CSP and security headers, upload validation by file signature, audit log. |
 
 ## Technology
@@ -28,7 +30,7 @@ Every answer shows where it came from. When the evidence is not there, NexusAI s
 - **Backend:** Python 3.12, FastAPI, Pydantic 2, SQLAlchemy 2, Alembic, PostgreSQL
 - **AI:** Gemini (`google-genai`), BGE embeddings via FastEmbed (ONNX) or Sentence Transformers, Qdrant, BM25, RRF, cross-encoder reranking, LangGraph with PostgreSQL checkpoints, optional Langfuse
 - **MCP:** official Python MCP SDK 2.x (`MCPServer`), STDIO and Streamable HTTP
-- **Infrastructure:** Docker Compose, Vercel, Render, Neon, Qdrant Cloud, Cloudflare R2
+- **Infrastructure:** Docker Compose, Cloudflare Workers (OpenNext), Render, Neon, Qdrant Cloud, Brevo (email)
 
 Why FastEmbed instead of Sentence Transformers by default, and why LangChain is not a dependency, is explained
 in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#technology-decisions).
@@ -146,10 +148,10 @@ powershell -ExecutionPolicy Bypass -File scripts\test-all.ps1
 
 | Suite | Command | Count |
 | --- | --- | --- |
-| Backend (auth, tenancy, ingestion, retrieval, chat/SSE, incidents, agent + approval, GitHub, evaluation, migrations, abuse protection) | `cd backend; uv run pytest` | 79 tests |
-| Same suite on real PostgreSQL | set `TEST_DATABASE_URL`, then `uv run pytest` | 79 tests |
+| Backend (auth, password reset, sign-in codes, tenancy, ingestion, retrieval, chat/SSE, incidents, agent + approval, GitHub, evaluation, analytics, migrations, abuse protection) | `cd backend; uv run pytest` | 104 tests |
+| Same suite on real PostgreSQL | set `TEST_DATABASE_URL`, then `uv run pytest` | 104 tests |
 | MCP server (all tools, resources, prompts, validation) | `cd mcp-server; uv run pytest` | 9 tests |
-| Frontend (components, SSE parser, schemas, session handling) | `cd frontend; npm test` | 14 tests |
+| Frontend (components, SSE parser, schemas, session handling, analytics classification) | `cd frontend; npm test` | 18 tests |
 | Frontend types / lint / build | `npm run typecheck`, `npm run lint`, `npm run build` | |
 
 The backend suite runs offline: in-memory Qdrant, a hash embedder, a scripted fake LLM and a mocked GitHub API.
@@ -199,8 +201,10 @@ Reproduce with the **New evaluation** dialog on the Evaluation page, or
 
 ## Deployment
 
-Frontend on Vercel, backend on Render (Docker), PostgreSQL on Neon, vectors on Qdrant Cloud, files on Cloudflare
-R2. All have free tiers suitable for a demo; limits and costs are in [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md).
+Free, with no card: frontend on Cloudflare Workers (`*.workers.dev`), backend on Render's free plan (Docker),
+PostgreSQL on Neon, vectors on Qdrant Cloud, email through Brevo. A cron trigger in the Worker pings the backend every
+10 minutes so the free instance doesn't sleep. Step-by-step setup, limits and costs are in
+[docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md).
 
 ## Screenshots
 
@@ -227,7 +231,7 @@ deployment) are covered in [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 ## Known limitations
 
 See [docs/ARCHITECTURE.md#known-limitations](docs/ARCHITECTURE.md#known-limitations). In short: no email invitations
-or password reset emails, no OCR for scanned PDFs, BM25 is computed in-process (fine for thousands of chunks per
+yet, no OCR for scanned PDFs, BM25 is computed in-process (fine for thousands of chunks per
 organization, not millions), rate limiting is per process, GitHub uses a personal access token rather than a GitHub App.
 
 ## Interview preparation

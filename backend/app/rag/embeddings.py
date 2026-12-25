@@ -7,12 +7,14 @@ small enough to run on CPU in a free-tier container, strong on English retrieval
 Providers:
 - fastembed (default): runs BGE through ONNX Runtime. No PyTorch, so the backend image stays small.
 - sentence-transformers: same BGE weights through PyTorch (install the optional extra).
+- gemini: Google's embedding API; no local model, for small free-tier servers.
 - hash: deterministic feature hashing. NOT semantic. Used by the offline test-suite only.
 """
 
 import hashlib
 import math
 import re
+import time
 from collections.abc import Sequence
 from functools import lru_cache
 from typing import Protocol
@@ -33,7 +35,11 @@ class Embedder(Protocol):
 
 class FastEmbedEmbedder:
     def __init__(self, model_name: str, dim: int, cache_dir: str | None = None) -> None:
-        from fastembed import TextEmbedding
+        try:
+            from fastembed import TextEmbedding
+        except ImportError as exc:  # image built with LOCAL_MODELS=false
+            raise RuntimeError("fastembed is not installed in this image. Set EMBEDDING_PROVIDER=gemini, or rebuild "
+                               "the Docker image with LOCAL_MODELS=true.") from exc
 
         self.name = model_name
         self.dim = dim
@@ -61,6 +67,64 @@ class SentenceTransformerEmbedder:
 
     def embed_query(self, text: str) -> list[float]:
         return self._model.encode(self._query_prefix + text, normalize_embeddings=True).tolist()
+
+
+def _l2_normalize(values: Sequence[float]) -> list[float]:
+    norm = math.sqrt(sum(v * v for v in values)) or 1.0
+    return [v / norm for v in values]
+
+
+class GeminiEmbedder:
+    """Google's embedding API (gemini-embedding-001).
+
+    Nothing is loaded into the server's memory, which is what lets the backend run on a free 512 MB instance.
+    Documents and queries use different task types, as the model expects. Vectors shorter than the model's
+    full 3072 dimensions are re-normalized, as Google recommends for reduced dimensions.
+
+    Indexing retries rate limits with growing waits (the free tier allows about 100 requests a minute);
+    a chat question retries only once, briefly, so the person is not left waiting.
+    """
+
+    BATCH_SIZE = 20
+
+    def __init__(self, api_key: str, model: str, dim: int, timeout_s: float = 60.0,
+                 client: object | None = None) -> None:
+        from google.genai import types
+
+        self._types = types
+        self.model = model
+        self.name = f"gemini:{model}"
+        self.dim = dim
+        if client is None:
+            from google import genai
+
+            client = genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=int(timeout_s * 1000)))
+        self._client = client
+
+    def _call(self, texts: list[str], task_type: str, waits: Sequence[float]) -> list[list[float]]:
+        from app.llm.client import is_transient, to_llm_error
+
+        config = self._types.EmbedContentConfig(task_type=task_type, output_dimensionality=self.dim)
+        for attempt in range(len(waits) + 1):
+            try:
+                resp = self._client.models.embed_content(model=self.model, contents=texts, config=config)
+                return [_l2_normalize(e.values) for e in resp.embeddings]
+            except Exception as exc:
+                if attempt < len(waits) and is_transient(exc):
+                    time.sleep(waits[attempt])
+                    continue
+                raise to_llm_error(exc, self.model) from exc
+        raise AssertionError("unreachable")  # pragma: no cover
+
+    def embed_documents(self, texts: Sequence[str]) -> list[list[float]]:
+        out: list[list[float]] = []
+        items = list(texts)
+        for start in range(0, len(items), self.BATCH_SIZE):
+            out.extend(self._call(items[start:start + self.BATCH_SIZE], "RETRIEVAL_DOCUMENT", (5, 15, 30, 60)))
+        return out
+
+    def embed_query(self, text: str) -> list[float]:
+        return self._call([text], "RETRIEVAL_QUERY", (2,))[0]
 
 
 _TOKEN_RE = re.compile(r"[a-z0-9]+")
@@ -103,6 +167,10 @@ def _build() -> Embedder:
     s = get_settings()
     if s.embedding_provider == "hash":
         return HashEmbedder(s.embedding_dim)
+    if s.embedding_provider == "gemini":
+        if not s.gemini_api_key:
+            raise RuntimeError("EMBEDDING_PROVIDER=gemini needs GEMINI_API_KEY")
+        return GeminiEmbedder(s.gemini_api_key, s.gemini_embedding_model, s.embedding_dim, s.llm_timeout_seconds)
     if s.embedding_provider == "sentence-transformers":
         return SentenceTransformerEmbedder(s.embedding_model, s.embedding_dim, s.model_cache_dir)
     return FastEmbedEmbedder(s.embedding_model, s.embedding_dim, s.model_cache_dir)

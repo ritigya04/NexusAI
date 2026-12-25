@@ -158,6 +158,55 @@ interviewers often ask "show me where that happens".
 5. **What do you monitor in production?** p95 answer latency, LLM errors, tokens and estimated cost by purpose,
    grounded-answer rate, thumbs up/down, tool failures, agent run outcomes.
 
+## Account recovery, analytics and free hosting questions
+
+**How does password reset work, and why is it safe?**
+A random 256-bit token goes in a link; only its SHA-256 hash is stored. It expires in 30 minutes, works once, and a
+new request cancels the old link. The token sits in the URL fragment (`#token=`), which browsers never send to servers
+or in `Referer` headers, so it doesn't end up in logs. After a reset, every existing session is rejected.
+
+**Sessions are stateless JWTs. How do you sign someone out everywhere?**
+A `sessions_valid_after` timestamp on the user. Every request compares the token's issue time (millisecond `iatms`
+claim) with it. Second-level `iat` wasn't enough: a session and a reset in the same second would have survived.
+
+**Six digits is only a million codes. Why are email codes safe?**
+Each code expires in 10 minutes, is cancelled after 5 wrong tries, and sign-in is rate-limited per IP and per email,
+so guessing has a tiny chance. The code is stored as an HMAC keyed by a server secret, so a leaked table can't be
+brute-forced offline either.
+
+**How do you stop attackers finding out who has an account?**
+"Forgot password" and "send code" always answer 202 with the same text, and the email is sent in a background task
+so the response time doesn't differ. A wrong code for an unknown email fails exactly like a wrong code.
+
+**Why 400 and not 401 for a wrong code or password?**
+The frontend treats 401 as "your session expired" and signs the user out. A typo must not do that, so 401 is
+reserved for invalid sessions.
+
+**How do you count unique visitors without storing IP addresses?**
+HMAC of IP + user-agent with a server key: stable enough to count people, impossible to reverse without the key.
+An IP address can count as personal data under India's DPDP Act, so not storing it is the safer design. It's an estimate: shared Wi-Fi
+merges people, two devices split one person.
+
+**Why didn't you use Google Analytics?**
+Cookie banners, a third-party script, and data leaving the product. I needed product-specific numbers too (sign-up
+funnel, questions per workspace), which come straight from my own tables and are exact.
+
+**How do you make sure only you can see the Insights page?**
+`OWNER_EMAILS` on the server, checked on every API call; anyone else gets 404, so the endpoint doesn't even reveal it
+exists. Organization admins aren't owners, because the page shows every tenant's usage.
+
+**Your backend is behind a Cloudflare Worker. How does it know the visitor's IP for rate limits?**
+The Worker adds the visitor IP and country in headers together with a shared secret, and strips any copies the
+visitor sent. The backend trusts those headers only when the secret matches (constant-time comparison). Without it,
+every visitor would share Cloudflare's IP and one person could rate-limit everyone.
+
+**How did you fit a RAG backend into 512 MB for free?**
+I measured: the local embedding model and ONNX Runtime were the big costs, and qdrant-client imports fastembed
+whenever it's installed. On the free plan the backend uses Gemini's embedding API, no reranker, and an image built
+without those libraries (peak about 300 MB). Uploaded files go into PostgreSQL because the disk is wiped on restart.
+A Worker cron pings `/health` every 10 minutes so the instance never sleeps, and `/health` doesn't touch the
+database, so Neon can still scale to zero.
+
 ## Design trade-offs to defend
 
 - Background tasks in-process instead of a queue: zero infrastructure for one instance; documented upgrade path.
@@ -190,3 +239,6 @@ interviewers often ask "show me where that happens".
 5. Your Qdrant free cluster was deleted. What happens, and how do you recover?
 6. How would you stop one tenant from using all your Gemini quota?
 7. Explain this project as if to a non-technical product manager.
+8. Someone requests a reset link and then changes their mind. What happens to the link and to their sessions?
+9. Your Insights page shows 500 visitors but only 3 sign-ups. Which step of the funnel do you look at, and what would
+   you change?

@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.errors import AuthError, ConflictError, ForbiddenError, NotFoundError
 from app.core.security import hash_password, verify_password
 from app.models import Organization, OrganizationMember, User
@@ -76,7 +77,12 @@ def build_session(db: Session, user: User, org_id: uuid.UUID | None) -> SessionO
         role=current.role if current else None,
         memberships=[MembershipOut(organization=OrganizationOut.model_validate(m.organization), role=m.role)
                      for m in ms],
+        is_owner=is_owner(user),
     )
+
+
+def is_owner(user: User) -> bool:
+    return user.email.lower() in get_settings().owner_emails
 
 
 def require_membership(db: Session, user_id: uuid.UUID, org_id: uuid.UUID) -> OrganizationMember:

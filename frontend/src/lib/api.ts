@@ -33,7 +33,7 @@ let redirecting = false;
 async function handleUnauthorized(): Promise<void> {
   if (typeof window === "undefined" || redirecting) return;
   const path = window.location.pathname;
-  if (path === "/login" || path === "/register" || path === "/" || path === "/features") return;
+  if (["/login", "/register", "/forgot-password", "/reset-password", "/", "/features", "/privacy"].includes(path)) return;
   redirecting = true;
   // Clear a stale cookie first, otherwise the route guard would bounce /login back to the app.
   await fetch("/api/v1/auth/logout", { method: "POST" }).catch(() => undefined);

@@ -72,6 +72,7 @@ export function SiteFooter() {
       <div className="flex w-full flex-col gap-3 px-5 py-8 text-xs text-fg-subtle sm:flex-row sm:items-center sm:px-8 lg:px-12">
         <span className="flex items-center gap-2"><Logo className="h-4 w-4" /> NexusAI, an enterprise knowledge and incident intelligence copilot.</span>
         <span className="sm:ml-auto">FastAPI, Qdrant, LangGraph, MCP and Next.js.</span>
+        <Link href="/privacy" className="underline-offset-4 hover:text-fg hover:underline">Privacy</Link>
       </div>
     </footer>
   );

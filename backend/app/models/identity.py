@@ -28,6 +28,9 @@ class User(IdMixin, TimestampMixin, Base):
     password_hash: Mapped[str] = mapped_column(String(255))
     is_active: Mapped[bool] = mapped_column(default=True)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Session cookies issued before this moment are rejected. Set when the password is reset, which signs
+    # the account out everywhere (sessions are stateless JWTs, so this is how they are revoked).
+    sessions_valid_after: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     memberships: Mapped[list["OrganizationMember"]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
@@ -94,3 +97,22 @@ class AuditLog(IdMixin, Base):
     details: Mapped[dict] = mapped_column(JSONType, default=dict)
     ip_address: Mapped[str | None] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class AuthCode(IdMixin, TimestampMixin, Base):
+    """A one-time password-reset link token or email sign-in code.
+
+    Only a hash is stored: a database leak does not reveal usable links or codes. Reset tokens are random
+    256-bit values hashed with SHA-256; 6-digit sign-in codes are hashed with HMAC (keyed by JWT_SECRET)
+    and also limited by an attempt counter, because six digits alone are easy to try exhaustively.
+    """
+
+    __tablename__ = "auth_codes"
+    __table_args__ = (Index("ix_auth_codes_user_purpose", "user_id", "purpose"),)
+
+    user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="CASCADE"))
+    purpose: Mapped[str] = mapped_column(String(20))  # password_reset | login_code
+    code_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    attempts: Mapped[int] = mapped_column(default=0)

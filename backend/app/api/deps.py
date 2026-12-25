@@ -4,6 +4,7 @@ Tenant isolation starts here. The organization a request acts on is derived only
 server-side session (JWT cookie) or API token, never from request bodies, query strings or LLM output.
 """
 
+import hmac
 import ipaddress
 import uuid
 from dataclasses import dataclass, field
@@ -69,8 +70,35 @@ def _client_ip(request: Request) -> str:
     return hops[0] if hops else peer
 
 
+def _from_trusted_proxy(request: Request) -> bool:
+    """True when the request carries the shared secret of our own Cloudflare Worker.
+
+    In production the browser talks to the Worker, which calls this backend from Cloudflare's network, so the
+    socket address and X-Forwarded-For only show Cloudflare. The Worker therefore sends the visitor's IP and
+    country in its own headers, signed with PROXY_SHARED_SECRET. Without the secret those headers are
+    ignored, so calling the backend directly cannot spoof them.
+    """
+    secret = get_settings().proxy_shared_secret
+    sent = request.headers.get("x-nexus-proxy-secret", "")
+    return bool(secret) and hmac.compare_digest(sent.encode(), secret.encode())
+
+
 def client_ip(request: Request) -> str:
+    if _from_trusted_proxy(request):
+        forwarded = request.headers.get("x-nexus-client-ip", "").strip()
+        try:
+            return str(ipaddress.ip_address(forwarded))
+        except ValueError:
+            pass
     return _client_ip(request)
+
+
+def client_country(request: Request) -> str | None:
+    """Two-letter country code from Cloudflare, only when it came through our Worker."""
+    if not _from_trusted_proxy(request):
+        return None
+    code = request.headers.get("x-nexus-country", "").strip().upper()
+    return code if len(code) == 2 and code.isalpha() and code not in ("XX", "T1") else None
 
 
 def _membership(db: Session, user_id: uuid.UUID, org_id: uuid.UUID) -> OrganizationMember | None:
@@ -112,6 +140,12 @@ def get_current_user(request: Request, db: DB) -> tuple[User, uuid.UUID | None]:
     user = db.get(User, user_id)
     if user is None or not user.is_active:
         raise AuthError("Session is invalid or expired")
+    if user.sessions_valid_after is not None:
+        valid_after = user.sessions_valid_after
+        valid_after = valid_after if valid_after.tzinfo else valid_after.replace(tzinfo=UTC)
+        issued_ms = int(payload.get("iatms") or int(payload.get("iat", 0)) * 1000)
+        if issued_ms < int(valid_after.timestamp() * 1000):
+            raise AuthError("Session is invalid or expired")  # signed out by a password reset
     return user, org_id
 
 

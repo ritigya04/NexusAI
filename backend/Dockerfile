@@ -10,25 +10,30 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 COPY --from=ghcr.io/astral-sh/uv:0.11 /uv /usr/local/bin/uv
 WORKDIR /app
 
+# LOCAL_MODELS=false leaves out fastembed and ONNX Runtime: for EMBEDDING_PROVIDER=gemini with RERANKER=none on
+# small instances such as Render's free 512 MB plan (qdrant-client imports fastembed whenever it is installed).
+ARG LOCAL_MODELS=true
+
 # Dependencies first, so code changes do not reinstall them.
 COPY pyproject.toml uv.lock .python-version ./
-RUN uv sync --frozen --no-dev --no-install-project
+RUN if [ "$LOCAL_MODELS" = "true" ]; then uv sync --frozen --no-dev --no-install-project; \
+    else uv sync --frozen --no-dev --no-install-project --no-install-package fastembed --no-install-package onnxruntime; fi
 
 COPY app ./app
 COPY alembic ./alembic
 COPY alembic.ini start.sh ./
 
 # Download the embedding and reranker models at build time so containers start without network
-# downloads (important on hosts that spin containers down when idle). Set PRELOAD_MODELS=false to skip.
+# downloads (important on hosts that spin containers down when idle). Skipped when LOCAL_MODELS=false.
 ARG PRELOAD_MODELS=true
 ARG EMBEDDING_MODEL=BAAI/bge-small-en-v1.5
 ARG RERANKER_MODEL=Xenova/ms-marco-MiniLM-L-6-v2
-RUN if [ "$PRELOAD_MODELS" = "true" ]; then \
+RUN if [ "$PRELOAD_MODELS" = "true" ] && [ "$LOCAL_MODELS" = "true" ]; then \
       .venv/bin/python -c "from fastembed import TextEmbedding; from fastembed.rerank.cross_encoder import TextCrossEncoder; \
 TextEmbedding('$EMBEDDING_MODEL', cache_dir='/models'); TextCrossEncoder('$RERANKER_MODEL', cache_dir='/models')"; \
     fi
 
-RUN useradd --create-home --uid 1001 nexus && mkdir -p /data/uploads && chown -R nexus /data /models /app
+RUN useradd --create-home --uid 1001 nexus && mkdir -p /data/uploads /models && chown -R nexus /data /models /app
 USER nexus
 
 ENV PATH="/app/.venv/bin:$PATH" PORT=8000

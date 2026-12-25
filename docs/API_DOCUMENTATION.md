@@ -25,11 +25,12 @@ Every error uses one shape:
 
 | Status | Typical `code` |
 | --- | --- |
-| 400 | `confirmation_required`, `bad_request` |
+| 400 | `confirmation_required`, `bad_request`, `invalid_token` (reset link), `invalid_code` (sign-in code) |
 | 401 | `unauthenticated`, `invalid_credentials`, `github_auth_failed` |
 | 403 | `forbidden`, `no_organization` |
 | 404 | `not_found`, `repository_not_tracked`, `github_not_found` |
 | 409 | `conflict`, `email_taken`, `duplicate_document` |
+| 503 | `email_not_configured` (password reset and sign-in codes need an email provider) |
 | 413 | `file_too_large`, `github_file_too_large` |
 | 415 | `unsupported_file` |
 | 422 | `validation_error` (`details` lists `{field, message}`) |
@@ -153,7 +154,19 @@ POST /api/v1/evaluations/runs
 | POST | `/api/v1/auth/register` | public | `email`, `full_name`, `password`, `organization_name` | register |
 | POST | `/api/v1/auth/login` | public | `email`, `password` | login |
 | POST | `/api/v1/auth/logout` | public |  | logout |
-| GET | `/api/v1/auth/session` | signed in (session cookie) |  | session |
+| GET | `/api/v1/auth/session` | signed in (session cookie) |  | session (includes `is_owner`) |
+| GET | `/api/v1/auth/options` | public |  | `{"email_sign_in": bool}`: whether reset links and sign-in codes are available |
+| POST | `/api/v1/auth/password/forgot` | public | `email` | 202 always; emails a reset link if the account exists |
+| POST | `/api/v1/auth/password/reset` | public | `token`, `password` | sets the password, signs out every session |
+| POST | `/api/v1/auth/code/request` | public | `email` | 202 always; emails a 6-digit code if the account exists |
+| POST | `/api/v1/auth/code/verify` | public | `email`, `code` | signs in (sets the session cookie) |
+
+### Analytics
+
+| Method | Path | Access | Body | Description |
+| --- | --- | --- | --- | --- |
+| POST | `/api/v1/analytics/events` | public | `events`: 1–20 of `{name: page_view\|client_error, path, session_id, referrer?, device?, os?, browser?, kind?}` | 204 always; ignored for bots, Do Not Track/GPC and the owner |
+| GET | `/api/v1/owner/insights?days=1..180` | owners in `OWNER_EMAILS` | | visitors, devices, OS, browsers, countries, referrers, pages, funnel, product use, health. 404 for everyone else |
 
 ### Users
 

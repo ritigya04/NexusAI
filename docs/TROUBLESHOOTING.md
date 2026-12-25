@@ -99,3 +99,29 @@ Backend logs are in the terminal running uvicorn (JSON lines).
 | Backend tests try to reach Hugging Face or Gemini | environment variables leaking into tests | tests set `EMBEDDING_PROVIDER=hash` and clear `GEMINI_API_KEY` themselves; run from `backend/` with `uv run pytest` |
 | PostgreSQL test run fails to connect | `TEST_DATABASE_URL` database missing | create it (SETUP_GUIDE step 13) |
 | `Cannot find module '@testing-library/dom'` | installed with `npm install` ignoring peers | `npm ci` (it is a dev dependency in the lockfile) |
+
+## Email sign-in, password reset and Insights
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| "Email sign-in isn't set up on this server yet" (503 `email_not_configured`) | no email provider in production (the `console` provider never sends in production) | set `EMAIL_PROVIDER=brevo`, `BREVO_API_KEY` and `EMAIL_FROM_ADDRESS` on Render |
+| No "Forgot password?" link or "Email code" tab on the sign-in page | same: `/auth/options` reports `email_sign_in: false` | as above; locally, `EMAIL_PROVIDER=console` prints emails in the backend terminal |
+| Reset or code email never arrives | sender not verified in Brevo, daily limit reached, or it went to spam | Brevo → Senders: the `EMAIL_FROM_ADDRESS` must show as verified; check Brevo → Transactional → Logs; look in spam. Backend logs show `email provider rejected the message` with Brevo's reason |
+| "This reset link is invalid or has expired" | the link is older than 30 minutes, was already used, or a newer link was requested | request a new link; only the latest email works |
+| "Too many wrong codes" | 5 wrong tries cancel a code | request a new code |
+| Signed out right after resetting the password | intended: a reset signs out every device | sign in with the new password |
+| `/owner/insights` shows the 404 page | your email is not in `OWNER_EMAILS`, or the backend was not restarted after changing it | set `OWNER_EMAILS=you@example.com` on Render (it redeploys) and sign in with that account |
+| Insights shows no countries | the site is not running behind the Cloudflare Worker, or `PROXY_SHARED_SECRET` differs between Worker and Render | set the same secret in both places |
+| Insights shows almost no visitors | visitors with Do Not Track / Global Privacy Control, bots and the owner are not counted; ad blockers may block it too | expected; sign-ups and product numbers come from the database and are complete |
+
+## Free hosting (Cloudflare Worker + Render)
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| First request takes about a minute or shows "The server is starting up" | the free Render instance was asleep | the Worker cron pings it every 10 minutes; check Cloudflare → Worker → Settings → Trigger events shows the two cron triggers, and Logs show `keep-alive /health: 200` |
+| Render build fails with `fastembed is not installed` at runtime | `EMBEDDING_PROVIDER` or `RERANKER` still use the local model while `LOCAL_MODELS=false` | set `EMBEDDING_PROVIDER=gemini`, `EMBEDDING_DIM=768`, `RERANKER=none` |
+| Render shows "Out of memory" / restarts | local models loaded on the 512 MB instance | same settings as above |
+| Uploads index slowly or fail with a 429 | Gemini's free embedding quota (per minute and per day) | wait and use Reprocess; split very large documents |
+| Every visitor hits rate limits together | `PROXY_SHARED_SECRET` missing on one side, so the backend sees only Cloudflare's IP | set the same secret on the Worker (`wrangler secret put`) and on Render |
+| Answers or uploads fail after a few weeks idle | the free Qdrant cluster was suspended or deleted | resume it in the Qdrant console; if it was deleted, Knowledge Base → Rebuild index |
+| `opennextjs-cloudflare build` fails on Windows | the adapter is best supported on Linux/macOS | deploy with Cloudflare Workers Builds from GitHub (DEPLOYMENT_GUIDE step 5A), or run the build in WSL |

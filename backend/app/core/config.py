@@ -42,7 +42,7 @@ class Settings(BaseSettings):
     qdrant_collection: str = "nexus_chunks"
 
     # --- Storage ---
-    storage_backend: Literal["local", "s3"] = "local"
+    storage_backend: Literal["local", "s3", "database"] = "local"
     local_storage_dir: str = "./data/uploads"
     s3_endpoint_url: str | None = None
     s3_bucket: str | None = None
@@ -52,8 +52,11 @@ class Settings(BaseSettings):
     max_upload_mb: int = 20
 
     # --- Embeddings / reranking ---
-    embedding_provider: Literal["fastembed", "sentence-transformers", "hash"] = "fastembed"
+    # gemini: Google's embedding API instead of a local model. Uses no server memory, which is what lets the
+    # backend fit in a free 512 MB instance; set EMBEDDING_DIM=768 and a new QDRANT_COLLECTION with it.
+    embedding_provider: Literal["fastembed", "sentence-transformers", "gemini", "hash"] = "fastembed"
     embedding_model: str = "BAAI/bge-small-en-v1.5"
+    gemini_embedding_model: str = "gemini-embedding-001"
     embedding_dim: int = 384
     reranker: Literal["none", "cross-encoder"] = "cross-encoder"
     reranker_model: str = "Xenova/ms-marco-MiniLM-L-6-v2"
@@ -110,9 +113,39 @@ class Settings(BaseSettings):
     # Every /api request, per client IP: a ceiling against floods, far above normal use.
     rate_limit_global_per_min: int = 600
 
+    # Password-reset and sign-in-code emails: per email address per hour (each kind counted separately).
+    rate_limit_email_per_hour: int = 5
+
     # --- Request size limits ---
     # JSON bodies (incident logs are the largest, capped at 200k characters by validation).
     max_json_body_kb: int = 1024
+
+    # --- Email (password reset and sign-in codes) ---
+    # console: print emails to the backend log (development only; disabled in production).
+    # brevo / resend: send through that provider's HTTPS API (free hosts often block SMTP ports).
+    email_provider: Literal["console", "brevo", "resend", "disabled"] = "console"
+    email_from_address: str = ""
+    email_from_name: str = "NexusAI"
+    brevo_api_key: str | None = None
+    resend_api_key: str | None = None
+    password_reset_ttl_minutes: int = 30
+    login_code_ttl_minutes: int = 10
+    login_code_max_attempts: int = 5
+
+    # --- Deployment behind the Cloudflare Worker ---
+    # The Worker that serves the frontend forwards /api/v1 here and adds the visitor's IP and country in
+    # X-Nexus-Client-IP / X-Nexus-Country, signed with this shared secret. Without a matching secret those
+    # headers are ignored, so nobody can spoof them by calling the backend directly.
+    proxy_shared_secret: str = ""
+
+    # --- Owner analytics ---
+    # Comma-separated emails of the platform owner(s). Only they can open /owner/insights; for everyone
+    # else the endpoints answer 404. Organization admins are not owners: the page shows every tenant.
+    owner_emails: Annotated[list[str], NoDecode] = Field(default_factory=list)
+    analytics_enabled: bool = True
+    analytics_retention_days: int = 180
+    # Days in the charts start at midnight in this time zone.
+    analytics_timezone: str = "Asia/Kolkata"
 
     @field_validator("cors_origins", mode="before")
     @classmethod
@@ -123,6 +156,26 @@ class Settings(BaseSettings):
                 return json.loads(text)
             return [v.strip() for v in text.split(",") if v.strip()]
         return value
+
+    @field_validator("owner_emails", mode="before")
+    @classmethod
+    def split_owner_emails(cls, value: object) -> object:
+        if isinstance(value, str):
+            text = value.strip()
+            items = json.loads(text) if text.startswith("[") else text.split(",")
+            return [str(v).strip().lower() for v in items if str(v).strip()]
+        if isinstance(value, list):
+            return [str(v).strip().lower() for v in value if str(v).strip()]
+        return value
+
+    @property
+    def email_enabled(self) -> bool:
+        """Whether password-reset and sign-in-code emails can be sent."""
+        if self.email_provider == "disabled":
+            return False
+        if self.email_provider == "console":
+            return not self.is_production  # never print reset links or codes to production logs
+        return True
 
     @property
     def is_production(self) -> bool:
@@ -138,6 +191,14 @@ class Settings(BaseSettings):
             problems.append("ENCRYPTION_KEY must be set (Fernet key)")
         if not self.cookie_secure:
             problems.append("COOKIE_SECURE must be true in production")
+        if self.email_provider == "brevo" and not (self.brevo_api_key and self.email_from_address):
+            problems.append("EMAIL_PROVIDER=brevo needs BREVO_API_KEY and EMAIL_FROM_ADDRESS")
+        if self.email_provider == "resend" and not (self.resend_api_key and self.email_from_address):
+            problems.append("EMAIL_PROVIDER=resend needs RESEND_API_KEY and EMAIL_FROM_ADDRESS")
+        if self.embedding_provider == "gemini" and not self.gemini_api_key:
+            problems.append("EMBEDDING_PROVIDER=gemini needs GEMINI_API_KEY")
+        if self.proxy_shared_secret and len(self.proxy_shared_secret) < 32:
+            problems.append("PROXY_SHARED_SECRET must be at least 32 characters")
         if problems:
             raise RuntimeError("Invalid production configuration: " + "; ".join(problems))
 

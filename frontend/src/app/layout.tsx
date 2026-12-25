@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 
+import { AnalyticsTracker } from "@/components/analytics-tracker";
 import { Providers, themeScript } from "@/components/providers";
 
 import "./globals.css";
@@ -27,6 +28,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body>
         <Providers>{children}</Providers>
+        <AnalyticsTracker />
       </body>
     </html>
   );

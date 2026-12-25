@@ -124,9 +124,27 @@ app/
     carries a `Retry-After` header with the real seconds until a slot frees up.
   - The client IP honors `X-Forwarded-For` only when the direct peer is a private or loopback address (our own
     proxy), and then takes the right-most public hop, so a forged header cannot dodge per-IP limits.
+  - Behind the Cloudflare Worker, the backend only sees Cloudflare's address. The Worker therefore forwards the
+    visitor's IP and country in `X-Nexus-Client-IP` / `X-Nexus-Country` together with `PROXY_SHARED_SECRET`; the
+    backend uses them only when the secret matches (constant-time comparison), and the Worker strips any copies a
+    visitor sends.
   - Security headers on every response (nosniff, frame denial, referrer policy, a deny-all CSP on JSON, HSTS in
     production). The frontend sends its own CSP from `next.config.ts`. `/docs` and `/openapi.json` are disabled
     in production.
+- **Sign-in and recovery** (`routes/auth.py`, `services/auth_codes.py`, `services/email.py`):
+  - Password reset links carry a random 256-bit token in the URL fragment (`#token=`), which browsers never send to
+    servers or in `Referer`. Only its SHA-256 hash is stored; it expires after 30 minutes and works once.
+  - Email sign-in codes are 6 digits, stored as an HMAC (keyed by `JWT_SECRET`, bound to the row id), valid for
+    10 minutes, cancelled after 5 wrong tries. Issuing a new link or code cancels the previous unused ones.
+  - The request endpoints always answer 202 with the same text and send the email in a background task, so neither
+    the answer nor its timing reveals whether an address has an account. Limits apply per IP and per address.
+  - Sessions are stateless JWTs, so a reset sets `users.sessions_valid_after`; cookies issued before it (compared
+    in milliseconds via the `iatms` claim) are rejected, which signs the account out everywhere.
+  - Email goes through Brevo's or Resend's HTTPS API (free hosts block SMTP ports). The `console` provider prints
+    emails in development and is disabled in production, where the endpoints answer 503 until a provider is set.
+- **Owner analytics** (`routes/analytics.py`, `services/analytics.py`, `frontend/src/lib/analytics.ts`): a
+  cookie-free page-view collector and an Insights API that answers 404 to anyone not in `OWNER_EMAILS`. Details in
+  [ANALYTICS.md](ANALYTICS.md).
 - **Errors** always have the shape `{"error": {"code", "message", "details"}}`; unhandled exceptions are logged
   with a stack trace and returned as a generic `internal_error`.
 - **Background work** (document ingestion, agent runs, evaluation runs) uses FastAPI `BackgroundTasks`. It runs after
@@ -218,7 +236,10 @@ execute_actions] → finalize`, with conditional edges and a PostgreSQL checkpoi
 
 ## Known limitations
 
-- No email delivery: members must register before an admin adds them; no password-reset email.
+- No email invitations yet: members must register before an admin adds them (password reset and sign-in codes are
+  emailed).
+- On free hosting the Brevo sender is a Gmail address, which some inboxes treat as less trustworthy; a domain of your
+  own with SPF/DKIM fixes deliverability.
 - No OCR: scanned PDFs fail with a clear error.
 - BM25 index lives in process memory per organization and is rebuilt when chunks change; fine up to tens of thousands
   of chunks per organization.

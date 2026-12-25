@@ -1,0 +1,22 @@
+// Cloudflare Worker that serves the Next.js frontend (built by OpenNext) and forwards /api/v1 to the
+// FastAPI backend on Render. Deploy: npm run cf:deploy (see docs/DEPLOYMENT_GUIDE.md).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "nexusai",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  "vars": {
+    // Your Render backend URL, without a trailing slash.
+    "BACKEND_URL": "https://nexusai-backend.onrender.com"
+  },
+  // PROXY_SHARED_SECRET is a secret, not a var: npx wrangler secret put PROXY_SHARED_SECRET
+  "triggers": {
+    // Every 10 minutes: wake/keep the free Render backend running (it sleeps after 15 idle minutes).
+    // 03:17 UTC daily: also touch PostgreSQL and Qdrant so the free Qdrant cluster is never idle for a week.
+    "crons": ["*/10 * * * *", "17 3 * * *"]
+  }
+}

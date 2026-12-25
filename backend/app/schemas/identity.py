@@ -56,6 +56,9 @@ class SessionOut(BaseModel):
     organization: OrganizationOut | None
     role: Role | None
     memberships: list[MembershipOut]
+    # True only for the platform owner(s) in OWNER_EMAILS: shows the Insights link. The Insights API
+    # checks this again on the server; hiding the link is not the protection.
+    is_owner: bool = False
 
 
 class UpdateProfileRequest(BaseModel):
@@ -128,3 +131,32 @@ class AuditLogOut(ORMModel):
     user_id: uuid.UUID | None
     ip_address: str | None
     created_at: datetime
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(min_length=20, max_length=200)
+    password: str = Field(max_length=128)
+
+    _pw = field_validator("password")(_password_strength)
+
+
+class LoginCodeRequest(BaseModel):
+    email: EmailStr
+
+
+class LoginCodeVerify(BaseModel):
+    email: EmailStr
+    code: str = Field(pattern=r"^\s*\d{6}\s*$")
+
+
+class AuthOptions(BaseModel):
+    email_sign_in: bool  # password reset and sign-in codes are available
+
+
+class AcceptedOut(BaseModel):
+    status: str = "accepted"
+    message: str

@@ -48,3 +48,6 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      - name: Cloudflare Worker build (OpenNext) and size check
+        run: npx opennextjs-cloudflare build && npx wrangler deploy --dry-run --outdir .wrangler/dry-run
+        env: { WRANGLER_SEND_METRICS: "false" }

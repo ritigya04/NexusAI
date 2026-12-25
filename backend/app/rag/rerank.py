@@ -21,7 +21,11 @@ class Reranker(Protocol):
 
 class CrossEncoderReranker:
     def __init__(self, model_name: str, cache_dir: str | None = None) -> None:
-        from fastembed.rerank.cross_encoder import TextCrossEncoder
+        try:
+            from fastembed.rerank.cross_encoder import TextCrossEncoder
+        except ImportError as exc:  # image built with LOCAL_MODELS=false
+            raise RuntimeError("fastembed is not installed in this image. Set RERANKER=none, or rebuild the Docker "
+                               "image with LOCAL_MODELS=true.") from exc
 
         self.name = model_name
         self._model = TextCrossEncoder(model_name=model_name, cache_dir=cache_dir)

@@ -1,7 +1,8 @@
-"""Object storage for original uploaded files.
+"""Storage for original uploaded files.
 
-Local disk for development; any S3-compatible service (Cloudflare R2, AWS S3, MinIO) in production.
-Container filesystems on free hosting tiers are ephemeral, so production must use S3/R2.
+Local disk for development; any S3-compatible service (Cloudflare R2, AWS S3, MinIO) in production; or the
+database itself (STORAGE_BACKEND=database) for free hosting with no object storage. Container filesystems on
+free hosting tiers are ephemeral, so production must not use local disk.
 """
 
 from functools import lru_cache
@@ -66,6 +67,38 @@ class S3Storage:
         self.client.delete_object(Bucket=self.bucket, Key=key)
 
 
+class DatabaseStorage:
+    """Files as rows in the stored_files table (PostgreSQL bytea). Each call uses its own short session."""
+
+    def put(self, key: str, data: bytes, content_type: str) -> None:
+        from app.db.session import session_factory
+        from app.models import StoredFile
+
+        with session_factory()() as db:
+            db.merge(StoredFile(key=key, content_type=content_type, size=len(data), data=data))
+            db.commit()
+
+    def get(self, key: str) -> bytes:
+        from app.db.session import session_factory
+        from app.models import StoredFile
+
+        with session_factory()() as db:
+            row = db.get(StoredFile, key)
+            if row is None:
+                raise FileNotFoundError(key)
+            return bytes(row.data)
+
+    def delete(self, key: str) -> None:
+        from app.db.session import session_factory
+        from app.models import StoredFile
+
+        with session_factory()() as db:
+            row = db.get(StoredFile, key)
+            if row is not None:
+                db.delete(row)
+                db.commit()
+
+
 _override: Storage | None = None
 
 
@@ -77,7 +110,11 @@ def set_storage(storage: Storage | None) -> None:
 @lru_cache
 def _build() -> Storage:
     s = get_settings()
-    return S3Storage() if s.storage_backend == "s3" else LocalStorage(s.local_storage_dir)
+    if s.storage_backend == "s3":
+        return S3Storage()
+    if s.storage_backend == "database":
+        return DatabaseStorage()
+    return LocalStorage(s.local_storage_dir)
 
 
 def get_storage() -> Storage:

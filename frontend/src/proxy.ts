@@ -4,7 +4,7 @@ import { NextResponse, type NextRequest } from "next/server";
 // protected pages to signed-out visitors. Real authentication and authorization happen in the backend on
 // every API call; a forged cookie gets nothing but 401 responses.
 const SESSION_COOKIE = "nexus_session";
-const AUTH_PAGES = ["/login", "/register"];
+const AUTH_PAGES = ["/login", "/register", "/forgot-password"];
 
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
@@ -23,6 +23,7 @@ export function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     "/dashboard/:path*", "/assistant/:path*", "/knowledge/:path*", "/incidents/:path*", "/github/:path*",
-    "/agents/:path*", "/evaluation/:path*", "/settings/:path*", "/login", "/register",
+    "/agents/:path*", "/evaluation/:path*", "/settings/:path*", "/owner/:path*", "/login", "/register",
+    "/forgot-password",
   ],
 };

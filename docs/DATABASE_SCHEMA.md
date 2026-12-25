@@ -182,6 +182,23 @@ Every table except `users` and `organizations` has `organization_id → organiza
 | password_hash | varchar(255) | Argon2id |
 | is_active | bool | inactive users cannot log in |
 | last_login_at | timestamptz | |
+| sessions_valid_after | timestamptz | session cookies issued before this are rejected (set by a password reset) |
+
+### auth_codes
+One-time password-reset tokens and email sign-in codes. `user_id` (FK, cascade), `purpose` (`password_reset` |
+`login_code`), `code_hash` (unique; SHA-256 of the reset token, or HMAC of the code keyed by `JWT_SECRET`),
+`expires_at`, `used_at`, `attempts`. Index `(user_id, purpose)`. The plain token or code is never stored.
+
+### analytics_events
+Anonymous page views for the owner's Insights page. `day` (local date in `ANALYTICS_TIMEZONE`), `name`
+(`page_view` | `client_error`), `path` (ids replaced by `:id`), `visitor` (HMAC of IP + user-agent, never the raw
+IP), `session_id` (random per browser tab), `user_id`/`org_id` (from the session cookie, when signed in), `device`,
+`os`, `browser`, `country`, `referrer` (site name), `props`. Indexes `(day, name)`, `created_at`, `visitor`. Rows
+older than `ANALYTICS_RETENTION_DAYS` are deleted.
+
+### stored_files
+Original uploads when `STORAGE_BACKEND=database` (free hosting without object storage): `key` (primary key, same
+as `documents.storage_key`), `content_type`, `size`, `data` (bytea), `created_at`.
 
 ### organizations
 `name`, `slug` (unique, name + random suffix). Tenant root: deleting a row cascades to all tenant data.

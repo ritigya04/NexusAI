@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  BarChart3,
   BookText,
   Building2,
   Check,
@@ -45,6 +46,9 @@ export const NAV = [
     ],
   },
 ];
+
+// Shown only to the platform owner (OWNER_EMAILS on the backend). The Insights API checks this itself.
+const OWNER_NAV = { group: "Owner", items: [{ href: "/owner/insights", label: "Insights", icon: BarChart3 }] };
 
 function OrgSwitcher() {
   const { session, switchOrganization } = useSession();
@@ -120,6 +124,7 @@ function ActivePill() {
 
 export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
+  const { session } = useSession();
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
   const linkClass = (active: boolean) =>
     cn(
@@ -134,8 +139,8 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         <span className="text-base font-semibold tracking-[-0.02em]">NexusAI</span>
       </Link>
       <OrgSwitcher />
-      <nav className="flex-1 space-y-6 overflow-y-auto" aria-label="Main">
-        {NAV.map((section) => (
+      <nav className="no-scrollbar flex-1 space-y-6 overflow-y-auto" aria-label="Main">
+        {(session.is_owner ? [...NAV, OWNER_NAV] : NAV).map((section) => (
           <div key={section.group} className="space-y-1">
             <p className="px-3 pb-1 text-xs font-medium text-fg-subtle">{section.group}</p>
             {section.items.map(({ href, label, icon: Icon }) => {

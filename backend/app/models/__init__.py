@@ -1,8 +1,18 @@
 """Import every model so Alembic and `Base.metadata` see all tables."""
 
+from app.models.analytics import AnalyticsEvent
 from app.models.chat import Conversation, Feedback, Message
-from app.models.identity import ROLE_RANK, ROLES, ApiToken, AuditLog, Organization, OrganizationMember, User
-from app.models.knowledge import Document, DocumentChunk
+from app.models.identity import (
+    ROLE_RANK,
+    ROLES,
+    ApiToken,
+    AuditLog,
+    AuthCode,
+    Organization,
+    OrganizationMember,
+    User,
+)
+from app.models.knowledge import Document, DocumentChunk, StoredFile
 from app.models.operations import (
     AgentRun,
     EvalRun,
@@ -14,7 +24,7 @@ from app.models.operations import (
 )
 
 __all__ = [
-    "ROLES", "ROLE_RANK", "AgentRun", "ApiToken", "AuditLog", "Conversation", "Document",
+    "ROLES", "ROLE_RANK", "AgentRun", "AnalyticsEvent", "ApiToken", "AuditLog", "AuthCode", "Conversation", "Document",
     "DocumentChunk", "EvalRun", "Feedback", "GithubConnection", "Incident", "LlmCall", "Message",
-    "Organization", "OrganizationMember", "Repository", "ToolExecution", "User",
+    "Organization", "OrganizationMember", "Repository", "StoredFile", "ToolExecution", "User",
 ]

@@ -29,3 +29,9 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 .idea/
+
+# Cloudflare Workers build output and local secrets
+frontend/.open-next/
+frontend/.wrangler/
+frontend/.dev.vars
+frontend/cloudflare-env.d.ts

@@ -36,6 +36,8 @@ def create_session_token(user_id: uuid.UUID, org_id: uuid.UUID | None) -> str:
         "iat": int(now.timestamp()),
         "exp": int((now + timedelta(minutes=settings.session_ttl_minutes)).timestamp()),
         "jti": secrets.token_hex(8),
+        # Millisecond issue time: lets a password reset revoke sessions issued even a moment earlier.
+        "iatms": int(now.timestamp() * 1000),
     }
     return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
 
