@@ -182,6 +182,18 @@ so the response time doesn't differ. A wrong code for an unknown email fails exa
 The frontend treats 401 as "your session expired" and signs the user out. A typo must not do that, so 401 is
 reserved for invalid sessions.
 
+**How do you stop people signing up with an email they don't own?**
+Sign-up only stores a pending row and emails a 6-digit code; the account is created when the code is entered. So an
+impostor gets nothing, and because a new sign-up replaces the pending one, they can't block the real owner either.
+Existing accounts were marked verified in the migration; email-code sign-in and reset links also mark an account
+verified, since both prove inbox ownership.
+
+**And bots or throwaway addresses?**
+Three layers: a blocklist of about 12,700 temporary-email domains (parent domains matched too), Cloudflare Turnstile
+checked server-side with Siteverify (fails closed if Cloudflare is unreachable), and a per-IP hourly sign-up limit set
+to 10, not lower, because a whole campus Wi-Fi can share one IP. None of these is perfect alone; together they make
+abuse slow and expensive.
+
 **How do you count unique visitors without storing IP addresses?**
 HMAC of IP + user-agent with a server key: stable enough to count people, impossible to reverse without the key.
 An IP address can count as personal data under India's DPDP Act, so not storing it is the safer design. It's an estimate: shared Wi-Fi

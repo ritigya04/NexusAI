@@ -183,6 +183,13 @@ Every table except `users` and `organizations` has `organization_id → organiza
 | is_active | bool | inactive users cannot log in |
 | last_login_at | timestamptz | |
 | sessions_valid_after | timestamptz | session cookies issued before this are rejected (set by a password reset) |
+| email_verified_at | timestamptz | when the person proved they own the address (sign-up code, email sign-in code or reset link) |
+
+### pending_signups
+Sign-ups waiting for their emailed code; no user or organization exists yet. `email` (unique), `full_name`,
+`password_hash` (Argon2id), `organization_name`, `code_hash` (HMAC, bound to the row id), `code_expires_at`,
+`attempts`, `expires_at` (24 hours). A new sign-up for the same email replaces the row; expired rows are deleted on
+the next sign-up.
 
 ### auth_codes
 One-time password-reset tokens and email sign-in codes. `user_id` (FK, cascade), `purpose` (`password_reset` |

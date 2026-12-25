@@ -10,6 +10,7 @@ from app.models.identity import (
     AuthCode,
     Organization,
     OrganizationMember,
+    PendingSignup,
     User,
 )
 from app.models.knowledge import Document, DocumentChunk, StoredFile
@@ -26,5 +27,5 @@ from app.models.operations import (
 __all__ = [
     "ROLES", "ROLE_RANK", "AgentRun", "AnalyticsEvent", "ApiToken", "AuditLog", "AuthCode", "Conversation", "Document",
     "DocumentChunk", "EvalRun", "Feedback", "GithubConnection", "Incident", "LlmCall", "Message",
-    "Organization", "OrganizationMember", "Repository", "StoredFile", "ToolExecution", "User",
+    "Organization", "OrganizationMember", "PendingSignup", "Repository", "StoredFile", "ToolExecution", "User",
 ]

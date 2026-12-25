@@ -24,6 +24,11 @@ os.environ.update({
     "RATE_LIMIT_LOGIN_PER_MIN": "1000",
     "RATE_LIMIT_CHAT_PER_MIN": "1000",
     "RATE_LIMIT_UPLOAD_PER_MIN": "1000",
+    "RATE_LIMIT_REGISTER_PER_HOUR": "100000",
+    # Most tests sign up and use the app straight away; tests/test_signup_protection.py turns this on.
+    "REQUIRE_EMAIL_VERIFICATION": "false",
+    "TURNSTILE_SITE_KEY": "",
+    "TURNSTILE_SECRET_KEY": "",
 })
 
 import httpx  # noqa: E402

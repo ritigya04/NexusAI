@@ -115,6 +115,9 @@ class Settings(BaseSettings):
 
     # Password-reset and sign-in-code emails: per email address per hour (each kind counted separately).
     rate_limit_email_per_hour: int = 5
+    # New sign-ups per client IP per hour (on top of the per-minute login limit). Not lower, because a whole
+    # college or office Wi-Fi shares one IP; Turnstile is what stops bots.
+    rate_limit_register_per_hour: int = 10
 
     # --- Request size limits ---
     # JSON bodies (incident logs are the largest, capped at 200k characters by validation).
@@ -131,6 +134,18 @@ class Settings(BaseSettings):
     password_reset_ttl_minutes: int = 30
     login_code_ttl_minutes: int = 10
     login_code_max_attempts: int = 5
+
+    # --- Sign-up protection ---
+    # Require the 6-digit code emailed at sign-up before the account exists. Only applies when an email
+    # provider is available (otherwise nobody could sign up), see Settings.signup_verification_required.
+    require_email_verification: bool = True
+    pending_signup_ttl_hours: int = 24
+    # Reject addresses at known temporary-email domains (app/data/disposable_domains.txt).
+    block_disposable_emails: bool = True
+    # Cloudflare Turnstile. Both empty = no bot check (development). The site key is public: the frontend
+    # reads it from GET /auth/options. The secret key stays on the server.
+    turnstile_site_key: str = ""
+    turnstile_secret_key: str = ""
 
     # --- Deployment behind the Cloudflare Worker ---
     # The Worker that serves the frontend forwards /api/v1 here and adds the visitor's IP and country in
@@ -169,6 +184,14 @@ class Settings(BaseSettings):
         return value
 
     @property
+    def signup_verification_required(self) -> bool:
+        return self.require_email_verification and self.email_enabled
+
+    @property
+    def turnstile_enabled(self) -> bool:
+        return bool(self.turnstile_site_key and self.turnstile_secret_key)
+
+    @property
     def email_enabled(self) -> bool:
         """Whether password-reset and sign-in-code emails can be sent."""
         if self.email_provider == "disabled":
@@ -197,6 +220,8 @@ class Settings(BaseSettings):
             problems.append("EMAIL_PROVIDER=resend needs RESEND_API_KEY and EMAIL_FROM_ADDRESS")
         if self.embedding_provider == "gemini" and not self.gemini_api_key:
             problems.append("EMBEDDING_PROVIDER=gemini needs GEMINI_API_KEY")
+        if bool(self.turnstile_site_key) != bool(self.turnstile_secret_key):
+            problems.append("Set both TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY, or neither")
         if self.proxy_shared_secret and len(self.proxy_shared_secret) < 32:
             problems.append("PROXY_SHARED_SECRET must be at least 32 characters")
         if problems:

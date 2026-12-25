@@ -31,6 +31,9 @@ class User(IdMixin, TimestampMixin, Base):
     # Session cookies issued before this moment are rejected. Set when the password is reset, which signs
     # the account out everywhere (sessions are stateless JWTs, so this is how they are revoked).
     sessions_valid_after: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # When the person proved they own the email (sign-up code, email sign-in code or reset link). Accounts
+    # created while verification was off (no email provider) have NULL until they use one of those.
+    email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     memberships: Mapped[list["OrganizationMember"]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
@@ -116,3 +119,23 @@ class AuthCode(IdMixin, TimestampMixin, Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     attempts: Mapped[int] = mapped_column(default=0)
+
+
+class PendingSignup(IdMixin, TimestampMixin, Base):
+    """A sign-up waiting for its emailed code. No user or organization exists until the code is entered.
+
+    Because nothing is created up front, signing up with someone else's address gives no access and doesn't
+    block the real owner: a new sign-up for the same email replaces this row. Rows expire after
+    PENDING_SIGNUP_TTL_HOURS and are deleted on the next sign-up.
+    """
+
+    __tablename__ = "pending_signups"
+
+    email: Mapped[str] = mapped_column(String(320), unique=True, index=True)
+    full_name: Mapped[str] = mapped_column(String(120))
+    password_hash: Mapped[str] = mapped_column(String(255))
+    organization_name: Mapped[str] = mapped_column(String(120))
+    code_hash: Mapped[str] = mapped_column(String(64))
+    code_expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    attempts: Mapped[int] = mapped_column(default=0)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

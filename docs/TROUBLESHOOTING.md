@@ -114,6 +114,12 @@ Backend logs are in the terminal running uvicorn (JSON lines).
 | Insights shows no countries | the site is not running behind the Cloudflare Worker, or `PROXY_SHARED_SECRET` differs between Worker and Render | set the same secret in both places |
 | Insights shows almost no visitors | visitors with Do Not Track / Global Privacy Control, bots and the owner are not counted; ad blockers may block it too | expected; sign-ups and product numbers come from the database and are complete |
 
+| Sign-up says "Temporary email addresses can't be used" | the domain is on the disposable list | use a permanent address; if a real provider is wrongly listed, remove it from `backend/app/data/disposable_domains.txt` |
+| Sign-up says "Complete the security check" or the Turnstile box doesn't appear | Turnstile blocked by an ad blocker, or the widget's hostname list doesn't include your site | allow `challenges.cloudflare.com`; in Cloudflare → Turnstile → your widget → Hostnames, add `nexusai.<you>.workers.dev` (and `localhost` for testing) |
+| "The security check failed" on every try | `TURNSTILE_SECRET_KEY` on Render doesn't belong to the same widget as `TURNSTILE_SITE_KEY` | copy both keys again from the same widget |
+| "Finish signing up first" when signing in | the sign-up code was never entered | click **Enter my sign-up code**, then **Send a new code** |
+| Too many requests when several people sign up from one Wi-Fi | 10 sign-ups per IP per hour | raise `RATE_LIMIT_REGISTER_PER_HOUR` on Render |
+
 ## Free hosting (Cloudflare Worker + Render)
 
 | Symptom | Cause | Fix |

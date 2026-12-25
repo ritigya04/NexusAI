@@ -7,12 +7,14 @@ const backendUrl = process.env.BACKEND_URL ?? "http://localhost:8000";
 const dev = process.env.NODE_ENV !== "production";
 
 // Content-Security-Policy. Everything is served from this origin (the API is proxied below), so scripts,
-// styles, fonts and connections are limited to 'self'. Next.js injects inline bootstrap scripts, which
+// styles, fonts and connections are limited to 'self', plus Cloudflare Turnstile's script and frame on the
+// sign-up page (https://challenges.cloudflare.com). Next.js injects inline bootstrap scripts, which
 // needs 'unsafe-inline' unless every page is rendered dynamically with a nonce; 'unsafe-eval' and
 // websocket connections are added only in development for hot reload.
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
+  `script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com${dev ? " 'unsafe-eval'" : ""}`,
+  "frame-src https://challenges.cloudflare.com",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",

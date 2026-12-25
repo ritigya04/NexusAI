@@ -20,6 +20,7 @@ Every answer shows where it came from. When the evidence is not there, NexusAI s
 | GitHub intelligence | Encrypted fine-grained token, repositories, file browser, commits with diffs, issues, code search, LLM repository analysis, docs import into the knowledge base. |
 | MCP server | 8 tools, 2 resources, 2 prompts over STDIO and Streamable HTTP, scoped API tokens, two-step confirmation for issue creation. |
 | Evaluation & monitoring | Golden-dataset runs comparing dense / BM25 / hybrid / hybrid+rerank (precision@k, recall@k, MRR, hit rate) and optional LLM-judged faithfulness, relevance and citation correctness. Latency, tokens, estimated cost, tool executions, feedback. |
+| Sign-up protection | The account is created only after a 6-digit code emailed to the address is entered, so nobody can sign up with an address they don't own. Temporary-email domains are rejected, Cloudflare Turnstile stops bots, and sign-ups are limited per IP per hour. |
 | Sign-in and recovery | Password sign-in, one-time 6-digit codes by email (passwordless), and password reset links. Codes and links are stored only as hashes, expire, work once and are rate-limited; a reset signs the account out on every device. |
 | Owner analytics | An Insights page only the platform owner can open: unique, new and returning visitors, visits, devices, operating systems (iPhone, iPad, Android, Windows, Mac...), browsers, countries, referrers, top pages, sign-up funnel, product use and health. Cookie-free; no raw IP is stored. See [docs/ANALYTICS.md](docs/ANALYTICS.md). |
 | Security | Argon2id passwords, httpOnly SameSite session cookie, RBAC (owner/admin/member/viewer), tenant isolation on every SQL and vector query, prompt-injection-aware prompts, per-user and per-organization rate limits with `Retry-After`, request size limits, spoof-resistant client IPs, CSP and security headers, upload validation by file signature, audit log. |
@@ -148,8 +149,8 @@ powershell -ExecutionPolicy Bypass -File scripts\test-all.ps1
 
 | Suite | Command | Count |
 | --- | --- | --- |
-| Backend (auth, password reset, sign-in codes, tenancy, ingestion, retrieval, chat/SSE, incidents, agent + approval, GitHub, evaluation, analytics, migrations, abuse protection) | `cd backend; uv run pytest` | 104 tests |
-| Same suite on real PostgreSQL | set `TEST_DATABASE_URL`, then `uv run pytest` | 104 tests |
+| Backend (auth, sign-up verification, Turnstile, password reset, sign-in codes, tenancy, ingestion, retrieval, chat/SSE, incidents, agent + approval, GitHub, evaluation, analytics, migrations, abuse protection) | `cd backend; uv run pytest` | 120 tests |
+| Same suite on real PostgreSQL | set `TEST_DATABASE_URL`, then `uv run pytest` | 120 tests |
 | MCP server (all tools, resources, prompts, validation) | `cd mcp-server; uv run pytest` | 9 tests |
 | Frontend (components, SSE parser, schemas, session handling, analytics classification) | `cd frontend; npm test` | 18 tests |
 | Frontend types / lint / build | `npm run typecheck`, `npm run lint`, `npm run build` | |

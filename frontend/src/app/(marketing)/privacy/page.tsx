@@ -16,7 +16,8 @@ const SECTIONS: { heading: string; body: string[] }[] = [
     heading: "Your account",
     body: [
       "When you create an account, NexusAI stores your name, email address and a one-way hash of your password. Documents, questions and incidents you add are stored for your workspace only.",
-      "Your email address is used to sign you in and to send password-reset links and sign-in codes when you ask for them.",
+      "Your email address is used to sign you in and to send password-reset links and sign-in codes when you ask for them. When you sign up, a code is emailed to confirm the address is yours; no account is created until it is entered, and unconfirmed sign-ups are deleted after 24 hours.",
+      "To stop automated sign-ups, the sign-up page uses Cloudflare Turnstile, which checks your browser for signs of automation. Cloudflare processes that check under its Turnstile privacy terms (cloudflare.com/turnstile-privacy-policy).",
     ],
   },
   {

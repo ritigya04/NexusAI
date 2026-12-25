@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { ErrorState, Notice } from "@/components/ui/feedback";
 import { Field, Input } from "@/components/ui/form";
 import { Segmented } from "@/components/ui/segmented";
-import { api, errorMessage } from "@/lib/api";
+import { api, ApiError, errorMessage } from "@/lib/api";
 import { hardNavigate } from "@/lib/utils";
 
 const schema = z.object({
@@ -35,14 +35,18 @@ function safeNext(next: string | null): string {
 function PasswordForm({ emailSignIn }: { emailSignIn: boolean }) {
   const params = useSearchParams();
   const [error, setError] = useState<string | null>(null);
+  const [unverified, setUnverified] = useState<string | null>(null);
   const { register, handleSubmit, formState } = useForm<Values>({ resolver: zodResolver(schema) });
 
   const onSubmit = async (values: Values) => {
     setError(null);
+    setUnverified(null);
     try {
       await api.post("/auth/login", values);
       hardNavigate(safeNext(params.get("next")));
     } catch (e) {
+      // A sign-up that was started but never confirmed: send them to the code step instead of a dead end.
+      if (e instanceof ApiError && e.code === "email_not_verified") setUnverified(values.email);
       setError(errorMessage(e));
     }
   };
@@ -50,6 +54,14 @@ function PasswordForm({ emailSignIn }: { emailSignIn: boolean }) {
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
       {error && <ErrorState error={new Error(error)} />}
+      {unverified && (
+        <Link
+          href={`/register?verify=${encodeURIComponent(unverified)}`}
+          className="flex h-11 w-full items-center justify-center rounded-md border border-line bg-surface-glass text-[13px] font-medium text-fg shadow-edge hover:border-line-strong"
+        >
+          Enter my sign-up code
+        </Link>
+      )}
       <Field label="Email address" htmlFor="email" error={formState.errors.email?.message}>
         <Input id="email" type="email" autoComplete="email" autoFocus placeholder="you@company.com" aria-invalid={!!formState.errors.email} {...register("email")} />
       </Field>

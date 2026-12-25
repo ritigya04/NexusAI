@@ -73,6 +73,18 @@ def login_code_message(to: str, name: str, code: str, ttl_minutes: int) -> Email
     return EmailMessage(to, f"{code} is your NexusAI sign-in code", text, _layout("Your sign-in code", body))
 
 
+def signup_code_message(to: str, name: str, code: str, ttl_minutes: int) -> EmailMessage:
+    body = (
+        f"<p>Hi {html.escape(name)},</p><p>Enter this code to finish creating your NexusAI account:</p>"
+        f'<p style="font-size:30px;font-weight:700;letter-spacing:8px;padding:4px 0 12px;color:#0f172a">{code}</p>'
+        f"<p>It expires in {ttl_minutes} minutes.</p>"
+        f"<p>If you didn't sign up for NexusAI, ignore this email: no account is created without this code.</p>"
+    )
+    text = (f"Hi {name},\n\nYour NexusAI sign-up code is {code}\n\nIt expires in {ttl_minutes} minutes. If you "
+            "didn't sign up, ignore this email: no account is created without this code.")
+    return EmailMessage(to, f"{code} is your NexusAI sign-up code", text, _layout("Confirm your email", body))
+
+
 def password_changed_message(to: str, name: str) -> EmailMessage:
     body = (f"<p>Hi {html.escape(name)},</p><p>The password for your NexusAI account was just changed, and every "
             "device was signed out.</p><p>If this wasn't you, reset your password right away and check who has "

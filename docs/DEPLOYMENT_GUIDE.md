@@ -140,9 +140,23 @@ npm run cf:deploy
 
 The OpenNext build is best supported on Linux and macOS. If it fails on Windows, use 5A or run it inside WSL.
 
+## 5C. Bot check on sign-up: Cloudflare Turnstile
+
+1. Cloudflare dashboard → **Turnstile** (under Application security / Protect your domains) → **Add widget**.
+2. Widget name `NexusAI sign-up`. **Hostnames**: `nexusai.<your-subdomain>.workers.dev` (add `localhost` too if you
+   want to test it on your PC). Widget mode **Managed**. No pre-clearance.
+3. Create it, then copy the **Site Key** and the **Secret Key**.
+4. Render → nexusai-backend → **Environment** → add `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` → save (the
+   backend redeploys). Nothing to change on the Worker: the sign-up page reads the public site key from the backend.
+
+Without these two keys sign-up still works, just without the bot check. Sign-up email verification, the
+temporary-email block and the hourly limit are on by default.
+
 ## 6. Check everything
 
-1. Open the Worker URL → register with the email you put in `OWNER_EMAILS`.
+1. Open the Worker URL → **Create a workspace** with the email you put in `OWNER_EMAILS`. The Turnstile box shows
+   "Success", then a 6-digit code arrives by email (check spam); enter it to create the account. A sign-up with a
+   `@mailinator.com` address is refused.
 2. Sidebar → **Owner → Insights** appears only for that account. Open it in a private window without signing in: you
    should not see any Insights link, and `/owner/insights` shows the 404 page.
 3. Sign out → **Forgot password?** → the email arrives (check spam) → set a new password → you are signed out
@@ -174,6 +188,7 @@ The OpenNext build is best supported on Linux and macOS. If it fails on Windows,
 - [ ] `FRONTEND_ORIGIN` and `CORS_ORIGINS` are the Worker URL
 - [ ] `OWNER_EMAILS` set to your own email only
 - [ ] Brevo sender verified; a test reset email arrived
+- [ ] `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` from the same widget, whose hostnames include the Worker URL
 - [ ] `BACKEND_URL` in `frontend/wrangler.jsonc` is the Render URL
 - [ ] One backend instance (the rate limiter, BM25 cache and background tasks live in the process)
 - [ ] GitHub tokens are fine-grained and read-only unless issue creation is needed

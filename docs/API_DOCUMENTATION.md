@@ -25,12 +25,12 @@ Every error uses one shape:
 
 | Status | Typical `code` |
 | --- | --- |
-| 400 | `confirmation_required`, `bad_request`, `invalid_token` (reset link), `invalid_code` (sign-in code) |
+| 400 | `confirmation_required`, `bad_request`, `invalid_token` (reset link), `invalid_code` (sign-in or sign-up code), `disposable_email`, `turnstile_required`, `turnstile_failed` |
 | 401 | `unauthenticated`, `invalid_credentials`, `github_auth_failed` |
-| 403 | `forbidden`, `no_organization` |
+| 403 | `forbidden`, `no_organization`, `email_not_verified` (sign-up started but the code was never entered) |
 | 404 | `not_found`, `repository_not_tracked`, `github_not_found` |
 | 409 | `conflict`, `email_taken`, `duplicate_document` |
-| 503 | `email_not_configured` (password reset and sign-in codes need an email provider) |
+| 503 | `email_not_configured` (password reset and sign-in codes need an email provider), `turnstile_unavailable` (Cloudflare could not be reached; sign-up fails closed) |
 | 413 | `file_too_large`, `github_file_too_large` |
 | 415 | `unsupported_file` |
 | 422 | `validation_error` (`details` lists `{field, message}`) |
@@ -151,11 +151,13 @@ POST /api/v1/evaluations/runs
 
 | Method | Path | Access | Body | Description |
 | --- | --- | --- | --- | --- |
-| POST | `/api/v1/auth/register` | public | `email`, `full_name`, `password`, `organization_name` | register |
+| POST | `/api/v1/auth/register` | public | `email`, `full_name`, `password`, `organization_name`, `turnstile_token`? | with email verification on: 202 `{"status":"verification_required"}` and a code is emailed (nothing is created yet); otherwise 201 and signed in |
+| POST | `/api/v1/auth/register/verify` | public | `email`, `code` | creates the verified account and organization, signs in (201) |
+| POST | `/api/v1/auth/register/resend` | public | `email` | 202 always; emails a new code if a sign-up is pending |
 | POST | `/api/v1/auth/login` | public | `email`, `password` | login |
 | POST | `/api/v1/auth/logout` | public |  | logout |
 | GET | `/api/v1/auth/session` | signed in (session cookie) |  | session (includes `is_owner`) |
-| GET | `/api/v1/auth/options` | public |  | `{"email_sign_in": bool}`: whether reset links and sign-in codes are available |
+| GET | `/api/v1/auth/options` | public |  | `email_sign_in`, `signup_verification` (bools) and `turnstile_site_key` (public key or null) |
 | POST | `/api/v1/auth/password/forgot` | public | `email` | 202 always; emails a reset link if the account exists |
 | POST | `/api/v1/auth/password/reset` | public | `token`, `password` | sets the password, signs out every session |
 | POST | `/api/v1/auth/code/request` | public | `email` | 202 always; emails a 6-digit code if the account exists |

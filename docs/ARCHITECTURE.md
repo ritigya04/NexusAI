@@ -142,6 +142,16 @@ app/
     in milliseconds via the `iatms` claim) are rejected, which signs the account out everywhere.
   - Email goes through Brevo's or Resend's HTTPS API (free hosts block SMTP ports). The `console` provider prints
     emails in development and is disabled in production, where the endpoints answer 503 until a provider is set.
+- **Sign-up protection** (`routes/auth.py`, `services/auth_codes.py`, `services/signup_guard.py`):
+  - With an email provider, `POST /auth/register` stores a `pending_signups` row and emails a 6-digit code; the
+    user and organization are created only by `/auth/register/verify`. Nothing exists before that, so signing up
+    with someone else's address gives no access and cannot block the owner (a new sign-up replaces the pending one).
+  - Addresses at ~12,700 known temporary-email domains (`app/data/disposable_domains.txt`, CC0 list, parent
+    domains matched too) are rejected.
+  - Cloudflare Turnstile: the public site key comes from `GET /auth/options`, the token is checked with Siteverify
+    on the server, and an unreachable Siteverify refuses the sign-up (fails closed). Off when no keys are set.
+  - Sign-ups are limited per IP per minute and per hour (10, because a campus Wi-Fi shares one IP), and code
+    emails per address per hour.
 - **Owner analytics** (`routes/analytics.py`, `services/analytics.py`, `frontend/src/lib/analytics.ts`): a
   cookie-free page-view collector and an Insights API that answers 404 to anyone not in `OWNER_EMAILS`. Details in
   [ANALYTICS.md](ANALYTICS.md).

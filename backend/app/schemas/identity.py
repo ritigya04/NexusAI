@@ -22,8 +22,25 @@ class RegisterRequest(BaseModel):
     full_name: str = Field(min_length=1, max_length=120)
     password: str = Field(max_length=128)
     organization_name: str = Field(min_length=2, max_length=120)
+    # Cloudflare Turnstile token from the sign-up page (required only when Turnstile is configured).
+    turnstile_token: str | None = Field(default=None, max_length=4096)
 
     _pw = field_validator("password")(_password_strength)
+
+
+class VerificationPendingOut(BaseModel):
+    status: Literal["verification_required"] = "verification_required"
+    email: str
+    message: str
+
+
+class SignupVerifyRequest(BaseModel):
+    email: EmailStr
+    code: str = Field(pattern=r"^\s*\d{6}\s*$")
+
+
+class SignupResendRequest(BaseModel):
+    email: EmailStr
 
 
 class LoginRequest(BaseModel):
@@ -155,6 +172,8 @@ class LoginCodeVerify(BaseModel):
 
 class AuthOptions(BaseModel):
     email_sign_in: bool  # password reset and sign-in codes are available
+    signup_verification: bool = False  # sign-up asks for an emailed code
+    turnstile_site_key: str | None = None  # public key for the sign-up bot check, when configured
 
 
 class AcceptedOut(BaseModel):

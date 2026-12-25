@@ -65,6 +65,13 @@ def _percentile(values: list[int], pct: float) -> int:
     return values[min(len(values) - 1, int(round(pct * (len(values) - 1))))]
 
 
+def _utc_day(moment: datetime) -> str:
+    """The UTC date of a timestamp. The buckets below are UTC days, and PostgreSQL returns timestamptz values in
+    the session's time zone (SQLite returns naive UTC), so convert before taking the date."""
+    aware = moment if moment.tzinfo else moment.replace(tzinfo=UTC)
+    return aware.astimezone(UTC).date().isoformat()
+
+
 @router.get("/metrics")
 def metrics(ctx: Ctx, db: DB, days: int = Query(14, ge=1, le=90)) -> dict:
     """Operational metrics for the dashboard and the Evaluation & Monitoring page."""
@@ -86,13 +93,13 @@ def metrics(ctx: Ctx, db: DB, days: int = Query(14, ge=1, le=90)) -> dict:
         d = (since + timedelta(days=i + 1)).date().isoformat()
         daily[d] = {"date": d, "questions": 0, "tokens": 0, "cost_usd": 0.0, "avg_latency_ms": 0, "_lat": []}
     for a in answers:
-        d = a.created_at.date().isoformat()
+        d = _utc_day(a.created_at)
         if d in daily:
             daily[d]["questions"] += 1
             if a.latency_ms:
                 daily[d]["_lat"].append(a.latency_ms)
     for c in calls:
-        d = c.created_at.date().isoformat()
+        d = _utc_day(c.created_at)
         if d in daily:
             daily[d]["tokens"] += c.prompt_tokens + c.completion_tokens
             daily[d]["cost_usd"] = round(daily[d]["cost_usd"] + c.estimated_cost_usd, 6)

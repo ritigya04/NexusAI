@@ -32,11 +32,16 @@ def create_organization(db: Session, name: str, owner: User) -> Organization:
     return org
 
 
-def register(db: Session, *, email: str, full_name: str, password: str, org_name: str) -> tuple[User, Organization]:
+def register(db: Session, *, email: str, full_name: str, password: str | None = None, org_name: str,
+             password_hash: str | None = None, verified: bool = False) -> tuple[User, Organization]:
     email = email.lower().strip()
     if db.scalar(select(User).where(User.email == email)):
         raise ConflictError("An account with this email already exists", code="email_taken")
-    user = User(email=email, full_name=full_name.strip(), password_hash=hash_password(password))
+    if password_hash is None:
+        assert password is not None  # noqa: S101 - programming error, not user input
+        password_hash = hash_password(password)
+    user = User(email=email, full_name=full_name.strip(), password_hash=password_hash,
+                email_verified_at=datetime.now(UTC) if verified else None)
     db.add(user)
     db.flush()
     org = create_organization(db, org_name, user)

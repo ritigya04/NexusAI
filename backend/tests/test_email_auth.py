@@ -27,7 +27,8 @@ def _code(address: str) -> str:
 
 
 def test_options_report_email_sign_in():
-    assert make_client().get("/api/v1/auth/options").json() == {"email_sign_in": True}
+    opts = make_client().get("/api/v1/auth/options").json()
+    assert opts["email_sign_in"] is True and opts["turnstile_site_key"] is None
 
 
 def test_forgot_password_gives_same_answer_for_unknown_email():
@@ -174,4 +175,5 @@ def test_email_disabled_in_production_console_mode(monkeypatch):
     assert s.email_enabled is False  # console provider never prints links or codes in production
     resp = make_client().post("/api/v1/auth/password/forgot", json={"email": "x@example.com"})
     assert resp.status_code == 503 and resp.json()["error"]["code"] == "email_not_configured"
-    assert make_client().get("/api/v1/auth/options").json() == {"email_sign_in": False}
+    opts = make_client().get("/api/v1/auth/options").json()
+    assert opts["email_sign_in"] is False and opts["signup_verification"] is False
