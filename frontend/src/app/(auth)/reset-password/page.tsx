@@ -45,7 +45,7 @@ export default function ResetPasswordPage() {
   return (
     <div className="space-y-7">
       <div className="space-y-2 text-center">
-        <Link href="/" className="mx-auto mb-5 flex w-fit items-center gap-2.5">
+        <Link href="/" className="mx-auto mb-5 hidden w-fit items-center gap-2.5 sm:flex">
           <Logo className="h-7 w-7" />
           <span className="text-xl font-semibold tracking-[-0.02em]">NexusAI</span>
         </Link>
